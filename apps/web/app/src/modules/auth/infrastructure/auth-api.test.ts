@@ -217,6 +217,17 @@ describe('BFF authentication', () => {
       '/oauth2/authorization/pt-app?returnTo=%2F',
     )
   })
+
+  it('prefixes pt-app login with VITE_API_BASE_URL when configured', () => {
+    mockImportMetaEnv({ VITE_API_BASE_URL: 'https://api.profiletailors.com' })
+
+    expect(buildBffLoginUrl('/scheduler?view=week')).toBe(
+      'https://api.profiletailors.com/oauth2/authorization/pt-app?returnTo=%2Fscheduler%3Fview%3Dweek',
+    )
+    expect(buildBffLoginUrl('//attacker.example')).toBe(
+      'https://api.profiletailors.com/oauth2/authorization/pt-app?returnTo=%2F',
+    )
+  })
 })
 
 // ---------------------------------------------------------------------------
