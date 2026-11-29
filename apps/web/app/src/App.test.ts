@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { usePublishingStore } from '@modules/publishing/infrastructure/publishing.store'
@@ -11,7 +12,14 @@ import AppComponent from './App.vue'
 // ---------------------------------------------------------------------------
 
 const mockT = (key: string) => key
-const routeState = { name: 'dashboard', path: '/', query: {}, meta: {} as Record<string, boolean> }
+const routeState = {
+  name: 'dashboard',
+  path: '/',
+  fullPath: '/',
+  query: {},
+  meta: {} as Record<string, boolean>,
+}
+const replace = vi.hoisted(() => vi.fn())
 const sidebarContext = vi.hoisted(() => ({
   isMobile: { value: false },
   setOpenMobile: vi.fn(),
@@ -34,7 +42,7 @@ vi.mock('vue-router', () => ({
   useRoute: () => routeState,
   useRouter: () => ({
     push: vi.fn(),
-    replace: vi.fn(),
+    replace,
     beforeEach: vi.fn(() => vi.fn()),
     afterEach: vi.fn(() => vi.fn()),
     onError: vi.fn(() => vi.fn()),
@@ -184,7 +192,9 @@ describe('App.vue — avatar rendering', () => {
       emailStatus: 'VERIFIED',
       displayIdentity: 'Test User',
     }
+    replace.mockClear()
     routeState.name = 'dashboard'
+    routeState.fullPath = '/'
     routeState.meta = {}
   })
 
@@ -203,6 +213,32 @@ describe('App.vue — avatar rendering', () => {
     const wrapper = mountApp([])
 
     expect(wrapper.find('.dashboard-shell').exists()).toBe(false)
+  })
+
+  it('replaces the current dashboard route with login after session loss', async () => {
+    routeState.fullPath = '/scheduler?view=list#today'
+    const wrapper = mountApp([])
+    expect(wrapper.find('.dashboard-shell').exists()).toBe(true)
+
+    useAuthStore().clearLocalSession()
+    await nextTick()
+
+    expect(wrapper.find('.dashboard-shell').exists()).toBe(false)
+    expect(replace).toHaveBeenCalledExactlyOnceWith({
+      path: '/login',
+      query: { redirect: '/scheduler?view=list#today' },
+    })
+  })
+
+  it('keeps standalone routes in place after session loss', async () => {
+    routeState.meta = { standalone: true }
+    const wrapper = mountApp([])
+
+    useAuthStore().clearLocalSession()
+    await nextTick()
+
+    expect(wrapper.find('.router-view').exists()).toBe(true)
+    expect(replace).not.toHaveBeenCalled()
   })
 
   it('renders AppShell for authenticated routes without standalone metadata', () => {

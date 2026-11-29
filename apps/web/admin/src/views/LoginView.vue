@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import lightOnDarkLogoUrl from '@shared/assets/profiletailors-logotype-light.svg'
@@ -7,6 +8,21 @@ import { useAdminAuthStore } from '@/stores/auth.store'
 const { t } = useI18n()
 const route = useRoute()
 const authStore = useAdminAuthStore()
+const loginError = computed(() => {
+  switch (route.query.error) {
+    case undefined:
+      return null
+    case 'invalid_oidc_identity':
+      return t('auth.loginIdentityError')
+    case 'local_principal_not_eligible':
+      return t('auth.loginEligibilityError')
+    case 'access_denied':
+      return t('auth.loginAccessDenied')
+    default:
+      return t('auth.loginError')
+  }
+})
+
 function beginLogin(): void {
   const redirect = route.query.redirect
   authStore.signIn(typeof redirect === 'string' ? redirect : undefined)
@@ -24,6 +40,7 @@ function beginLogin(): void {
 
       <div class="space-y-5">
         <p class="text-center text-sm leading-6 text-text-secondary">{{ t('auth.adminSsoDescription') }}</p>
+        <p v-if="loginError" role="alert" class="text-sm text-error">{{ loginError }}</p>
         <button type="button" class="min-h-11 w-full rounded-2xl bg-text-display px-4 font-semibold text-bg-primary" data-testid="admin-login-button" @click="beginLogin">
           {{ t('auth.signIn') }}
         </button>

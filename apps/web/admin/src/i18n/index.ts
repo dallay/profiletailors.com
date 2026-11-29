@@ -73,6 +73,18 @@ const locales = {
       'The email or password is incorrect.',
       'El correo electrónico o la contraseña no son correctos.',
     ],
+    loginIdentityError: [
+      'We could not verify your account. Contact support for help signing in.',
+      'No pudimos verificar tu cuenta. Ponte en contacto con el equipo de soporte para iniciar sesión.',
+    ],
+    loginEligibilityError: [
+      'This account cannot sign in here. Contact support if you need access.',
+      'Esta cuenta no puede iniciar sesión aquí. Ponte en contacto con el equipo de soporte si necesitas acceso.',
+    ],
+    loginAccessDenied: [
+      'Sign-in was denied. Try again or contact support if you need access.',
+      'Se denegó el inicio de sesión. Inténtalo de nuevo o ponte en contacto con el equipo de soporte si necesitas acceso.',
+    ],
     loginError: [
       'Unable to sign in. Please try again.',
       'No se pudo iniciar sesión. Inténtalo de nuevo.',

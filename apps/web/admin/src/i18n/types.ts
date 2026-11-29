@@ -49,6 +49,9 @@ export type MessageSchema = {
     emailInvalid: string
     passwordRequired: string
     invalidCredentials: string
+    loginIdentityError: string
+    loginEligibilityError: string
+    loginAccessDenied: string
     loginError: string
     signingIn: string
     show: string
