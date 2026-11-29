@@ -65,7 +65,7 @@ export function buildBffLoginUrl(returnTo: string): string {
     returnTo.startsWith('/') && !returnTo.startsWith('//') && !returnTo.includes('\\')
       ? returnTo
       : '/'
-  return `/oauth2/authorization/pt-app?returnTo=${encodeURIComponent(safeReturnTo)}`
+  return `${resolveApiUrl('/oauth2/authorization/pt-app')}?returnTo=${encodeURIComponent(safeReturnTo)}`
 }
 
 export async function getBffSession(): Promise<CurrentUserProfile> {
