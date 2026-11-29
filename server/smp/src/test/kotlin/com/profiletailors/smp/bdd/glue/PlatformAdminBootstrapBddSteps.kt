@@ -1,6 +1,9 @@
 package com.profiletailors.smp.bdd.glue
 
-import com.profiletailors.smp.identity.application.EmailVerificationTokenHasher
+import com.profiletailors.smp.identity.application.PendingOnboardingIdentity
+import com.profiletailors.smp.identity.infrastructure.security.IdentitySecurityConfiguration
+import com.profiletailors.smp.identity.infrastructure.security.PendingOnboardingSessionManager
+import com.profiletailors.smp.platformadmin.domain.BootstrapTokenDigest
 import io.cucumber.java.Before
 import io.cucumber.java.en.Given
 import io.cucumber.java.en.Then
@@ -10,14 +13,19 @@ import kotlinx.coroutines.reactor.awaitSingleOrNull
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.HttpCookie
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
+import org.springframework.mock.http.server.reactive.MockServerHttpRequest
+import org.springframework.mock.web.server.MockServerWebExchange
 import org.springframework.r2dbc.core.DatabaseClient
+import org.springframework.security.oauth2.core.oidc.OidcIdToken
+import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser
 import org.springframework.test.web.reactive.server.WebTestClient
+import org.springframework.web.server.session.WebSessionManager
 import java.time.Instant
 import java.util.UUID
 
@@ -34,12 +42,15 @@ class PlatformAdminBootstrapBddSteps {
     @Autowired
     private lateinit var emailSender: RecordingEmailSender
 
+    @Autowired
+    private lateinit var webSessions: WebSessionManager
+
+    @Autowired
+    private lateinit var pendingSessions: PendingOnboardingSessionManager
+
     private var email = ""
     private var invitationToken = ""
-    private var verificationToken = ""
     private var bootstrapStatus: Int? = null
-    private var bootstrapCode: String? = null
-    private var verifyStatus: Int? = null
     private var privateRoutesUnauthorized = false
 
     @Before("@bootstrap")
@@ -48,10 +59,7 @@ class PlatformAdminBootstrapBddSteps {
         emailSender.reset()
         email = ""
         bootstrapStatus = null
-        bootstrapCode = null
-        verifyStatus = null
         privateRoutesUnauthorized = false
-        verificationToken = ""
     }
 
     @Given("a terminal-issued bootstrap invitation exists for {string}")
@@ -65,7 +73,7 @@ class PlatformAdminBootstrapBddSteps {
             VALUES (1, :email, :tokenHash, :expiresAt, :createdAt, 'PENDING')
             """.trimIndent(),
         ).bind("email", email)
-            .bind("tokenHash", EmailVerificationTokenHasher.hash(invitationToken))
+            .bind("tokenHash", BootstrapTokenDigest.hash(invitationToken))
             .bind("expiresAt", Instant.now().plusSeconds(1800))
             .bind("createdAt", Instant.now())
             .fetch()
@@ -73,71 +81,73 @@ class PlatformAdminBootstrapBddSteps {
             .awaitSingle()
     }
 
-    @When("the recipient sets a password, accepts current Terms, and verifies email")
-    fun completeBootstrapAndVerify() {
-        val requirements = client.get().uri("/api/bootstrap/requirements")
+    @When("the Keycloak verified recipient claims the invitation and accepts current Terms")
+    fun completeBootstrap() {
+        val csrf = client.get().uri("/api/auth/csrf")
             .exchange()
             .expectStatus().isOk
-            .expectBody()
+            .expectBody(Map::class.java)
             .returnResult()
+        val sessionCookie = requireNotNull(
+            csrf.responseCookies.getFirst(IdentitySecurityConfiguration.BFF_SESSION_COOKIE_NAME),
+        )
+        val csrfToken = requireNotNull(csrf.responseBody?.get("token") as? String)
+        storePendingIdentity(sessionCookie)
         val currentTermsVersion = requireNotNull(
-            requirements.responseBody?.let { body ->
-                val json = String(body)
-                Regex(""""currentTermsVersion"\s*:\s*"([^"]+)"""").find(json)?.groupValues?.get(1)
-            },
+            client.get().uri("/api/bootstrap/requirements")
+                .exchange()
+                .expectStatus().isOk
+                .expectBody(Map::class.java)
+                .returnResult().responseBody?.get("currentTermsVersion"),
         )
 
-        val complete = client.post().uri("/api/bootstrap/complete")
+        bootstrapStatus = client.post().uri("/api/bootstrap/complete")
+            .cookie(sessionCookie.name, sessionCookie.value)
+            .header("X-CSRF-TOKEN", csrfToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(mapOf("invitationToken" to invitationToken, "acceptedTermsVersion" to currentTermsVersion))
+            .exchange()
+            .expectStatus().isAccepted
+            .expectBody().returnResult().status.value()
+    }
+
+    private fun storePendingIdentity(sessionCookie: HttpCookie): Unit = runBlocking {
+        val request = MockServerHttpRequest.get("/bootstrap").cookie(sessionCookie).build()
+        val exchange = MockServerWebExchange.from(request)
+        val session = webSessions.getSession(exchange).awaitSingle()
+        val identity = PendingOnboardingIdentity(
+            "pt-admin",
+            "https://keycloak.example.test/realms/pt",
+            subject(),
+            email,
+            true,
+        )
+        val now = Instant.now()
+        val token = OidcIdToken(
+            "test-id-token",
+            now,
+            now.plusSeconds(300),
+            mapOf("sub" to identity.subject, "email" to email, "email_verified" to true),
+        )
+        pendingSessions.store(session, identity, DefaultOidcUser(emptyList(), token))
+        check(session.id == sessionCookie.value)
+        session.save().awaitSingleOrNull()
+    }
+
+    @When("an unauthenticated recipient submits the issued bootstrap token with a local password")
+    fun submitWithoutPendingSession() {
+        bootstrapStatus = client.post().uri("/api/bootstrap/complete")
             .header(HttpHeaders.ACCEPT, BddDatabaseSupport.API_VERSION_MEDIA_TYPE)
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(
                 mapOf(
                     "invitationToken" to invitationToken,
                     "password" to "bootstrap-password-2026",
-                    "acceptedTermsVersion" to currentTermsVersion,
-                ),
-            )
-            .exchange()
-            .expectStatus().isAccepted
-            .expectBody()
-            .returnResult()
-        bootstrapStatus = complete.status.value()
-        check(emailSender.awaitDelivery())
-        val message = emailSender.messages.single().content.text
-        val verificationLink = Regex("""https://app\.profiletailors\.com/verify-email\?token=([^\s]+)""")
-            .find(message)
-        verificationToken = requireNotNull(verificationLink?.groupValues?.get(1))
-
-        val verified = client.post().uri("/api/auth/verify-email")
-            .header(HttpHeaders.ACCEPT, BddDatabaseSupport.API_VERSION_MEDIA_TYPE)
-            .contentType(MediaType.APPLICATION_JSON)
-            .bodyValue(mapOf("token" to verificationToken))
-            .exchange()
-            .expectStatus().isOk
-            .expectBody()
-            .returnResult()
-        verifyStatus = verified.status.value()
-    }
-
-    @When("an unauthenticated recipient submits an invalid bootstrap credential")
-    fun submitInvalidCredential() {
-        val response = client.post().uri("/api/bootstrap/complete")
-            .header(HttpHeaders.ACCEPT, BddDatabaseSupport.API_VERSION_MEDIA_TYPE)
-            .contentType(MediaType.APPLICATION_JSON)
-            .bodyValue(
-                mapOf(
-                    "invitationToken" to "not-issued-token",
-                    "password" to "bootstrap-password-2026",
                     "acceptedTermsVersion" to "terms-v1.0.0",
                 ),
             )
             .exchange()
-            .expectStatus().isBadRequest
-            .expectBody()
-            .returnResult()
-        bootstrapStatus = response.status.value()
-        val body = requireNotNull(response.responseBody).decodeToString()
-        bootstrapCode = Regex(""""code"\s*:\s*"([^"]+)"""").find(body)?.groupValues?.get(1)
+            .expectBody().returnResult().status.value()
     }
 
     @When("an unauthenticated client requests bootstrap status and issuance")
@@ -147,18 +157,16 @@ class PlatformAdminBootstrapBddSteps {
         privateRoutesUnauthorized = true
     }
 
-    @Then("the invitation verification email uses the existing app route and is sent once")
-    fun verifyEmailUsesExistingRoute() {
+    @Then("bootstrap completes without sending a verification email")
+    fun verifyBootstrapDoesNotSendEmail() {
         assertEquals(202, bootstrapStatus)
-        assertEquals(200, verifyStatus)
-        assertEquals(1, emailSender.messages.size)
-        assertEquals("https://app.profiletailors.com/verify-email", verificationUrlBase())
+        assertTrue(emailSender.messages.isEmpty())
     }
 
     @Then("the verified recipient has platform consent and no tenant data")
     fun verifyPlatformConsentAndNoTenantData() = runBlocking {
         val principalId = principalId()
-        assertNotNull(principalId)
+        requireNotNull(principalId)
         val platformConsentCount = databaseClient.sql(
             """
             SELECT COUNT(*) FROM consent_records
@@ -166,7 +174,7 @@ class PlatformAdminBootstrapBddSteps {
               AND subject_kind = 'USER' AND subject_value = :principalId
               AND purpose = 'terms.acceptance' AND policy_version = 'terms-v1.0.0'
             """.trimIndent(),
-        ).bind("principalId", principalId!!.toString())
+        ).bind("principalId", principalId.toString())
             .map { row, _ -> requireNotNull(row.get(0, Long::class.javaObjectType)) }
             .one()
             .awaitSingle()
@@ -217,14 +225,11 @@ class PlatformAdminBootstrapBddSteps {
         assertEquals(emptyList<String>(), auditActor.operatorPlatformRoles)
         val metadata = requireNotNull(auditActor.metadata)
         assertFalse(metadata.contains(invitationToken))
-        assertFalse(metadata.contains(EmailVerificationTokenHasher.hash(invitationToken)))
+        assertFalse(metadata.contains(BootstrapTokenDigest.hash(invitationToken)))
     }
 
-    @Then("the bootstrap response code is {string}")
-    fun verifyBootstrapCode(expectedCode: String) = runBlocking {
-        assertEquals(400, bootstrapStatus)
-        assertEquals(expectedCode, bootstrapCode)
-    }
+    @Then("the bootstrap request is unauthorized")
+    fun verifyBootstrapUnauthorized() = assertEquals(401, bootstrapStatus)
 
     @Then("no bootstrap owner or tenant data is created")
     fun verifyNoBootstrapMutation() = runBlocking {
@@ -245,7 +250,7 @@ class PlatformAdminBootstrapBddSteps {
 
     private suspend fun principalId(): UUID? = databaseClient.sql(
         "SELECT id FROM principals WHERE subject = :subject",
-    ).bind("subject", "local:$email")
+    ).bind("subject", subject())
         .map { row, _ -> requireNotNull(row.get("id", UUID::class.java)) }
         .one()
         .awaitSingleOrNull()
@@ -257,10 +262,7 @@ class PlatformAdminBootstrapBddSteps {
             .one()
             .awaitSingle()
 
-    private fun verificationUrlBase(): String = requireNotNull(emailSender.messages.single().content.text)
-        .lineSequence()
-        .first { it.contains("/verify-email?token=") }
-        .substringBefore("?token=")
+    private fun subject(): String = "keycloak-bootstrap:$email"
 
     private data class AuditActor(
         val actorKind: String,

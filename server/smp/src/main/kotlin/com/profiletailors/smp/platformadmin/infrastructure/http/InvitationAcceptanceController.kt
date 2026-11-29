@@ -86,7 +86,9 @@ class InvitationAcceptanceController(
                 identity = pendingIdentity,
             ),
         )
-        pendingOnboardingSessionPort.promote(sessionAttributes, result.principal)
+        if (!pendingOnboardingSessionPort.promote(sessionAttributes, pendingIdentity, result.principal)) {
+            throw OnboardingPromotionFailedException()
+        }
         return ResponseEntity.ok(result.acceptance)
     }
 

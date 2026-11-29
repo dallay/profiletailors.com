@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ApiRequestError, apiFetch, ensureApiSuccess, resolveApiUrl } from '@/lib/api'
 
 const BOOTSTRAP_TOKEN_STORAGE_KEY = 'pt.admin.bootstrap.token'
 
 const { t } = useI18n()
-const invitationToken = consumeInvitationToken()
+const { token: invitationToken, storageFailed } = consumeInvitationToken()
 const currentTermsVersion = ref<string | null>(null)
 const verifiedEmail = ref<string | null>(null)
 const acceptedTerms = ref(false)
@@ -43,8 +43,16 @@ async function loadRequirements(): Promise<void> {
   }
 }
 
-function startKeycloakBootstrap(): void {
-  window.location.assign(`${resolveApiUrl('/oauth2/authorization/pt-admin')}?returnTo=%2Fbootstrap`)
+async function startKeycloakBootstrap(): Promise<void> {
+  const claimCompleted = error.value === 'signInAgain'
+  if (storageFailed && !claimCompleted) {
+    error.value = 'tokenStorageUnavailable'
+    await nextTick()
+    errorAlert.value?.focus()
+    return
+  }
+  const returnTo = claimCompleted ? '/' : '/bootstrap'
+  window.location.assign(`${resolveApiUrl('/oauth2/authorization/pt-admin')}?returnTo=${encodeURIComponent(returnTo)}`)
 }
 
 async function submit(): Promise<void> {
@@ -80,20 +88,21 @@ async function submit(): Promise<void> {
   } catch (requestError) {
     if (requestError instanceof ApiRequestError && requestError.status === 401) {
       verifiedEmail.value = null
-      error.value = 'genericError'
+      error.value = requestError.code === 'ONBOARDING_SIGN_IN_AGAIN' ? 'signInAgain' : 'genericError'
     } else {
       error.value =
         requestError instanceof ApiRequestError && requestError.code === 'BOOTSTRAP_UNAVAILABLE'
           ? 'unavailable'
           : 'genericError'
     }
+    await nextTick()
     errorAlert.value?.focus()
   } finally {
     pending.value = false
   }
 }
 
-function consumeInvitationToken(): string | null {
+function consumeInvitationToken(): { token: string | null; storageFailed: boolean } {
   const fragmentToken = window.location.hash.slice(1)
   if (window.location.hash) {
     window.history.replaceState(
@@ -106,14 +115,14 @@ function consumeInvitationToken(): string | null {
     try {
       window.sessionStorage.setItem(BOOTSTRAP_TOKEN_STORAGE_KEY, fragmentToken)
     } catch {
-      return fragmentToken
+      return { token: fragmentToken, storageFailed: true }
     }
-    return fragmentToken
+    return { token: fragmentToken, storageFailed: false }
   }
   try {
-    return window.sessionStorage.getItem(BOOTSTRAP_TOKEN_STORAGE_KEY) || null
+    return { token: window.sessionStorage.getItem(BOOTSTRAP_TOKEN_STORAGE_KEY) || null, storageFailed: false }
   } catch {
-    return null
+    return { token: null, storageFailed: false }
   }
 }
 
@@ -175,6 +184,10 @@ function isCsrfResponse(value: unknown): value is { token: string } {
       </div>
 
       <template v-else>
+        <p v-if="error && error !== 'requirementsUnavailable'" ref="errorAlert" role="alert" tabindex="-1" data-testid="bootstrap-error" class="mb-5 rounded-2xl border border-error/30 bg-error/10 px-4 py-3 text-sm text-error">
+          {{ t(`bootstrap.${error}`) }}
+        </p>
+
         <p v-if="error === 'requirementsUnavailable'" role="alert" data-testid="bootstrap-requirements-error" class="mb-5 text-sm text-error">
           {{ t(`bootstrap.${error}`) }}
         </p>
@@ -213,10 +226,6 @@ function isCsrfResponse(value: unknown): value is { token: string } {
             >
             <span>{{ t('bootstrap.termsAcceptance') }}</span>
           </label>
-
-          <p v-if="error" ref="errorAlert" role="alert" tabindex="-1" data-testid="bootstrap-error" class="rounded-2xl border border-error/30 bg-error/10 px-4 py-3 text-sm text-error">
-            {{ t(`bootstrap.${error}`) }}
-          </p>
 
           <button
             type="submit"

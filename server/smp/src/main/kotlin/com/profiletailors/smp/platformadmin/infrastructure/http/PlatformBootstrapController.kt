@@ -3,7 +3,6 @@ package com.profiletailors.smp.platformadmin.infrastructure.http
 import com.profiletailors.common.domain.bus.Mediator
 import com.profiletailors.smp.identity.application.GetCurrentTermsVersionQuery
 import com.profiletailors.smp.identity.application.PendingOnboardingSessionPort
-import com.profiletailors.smp.platformadmin.application.CompleteBootstrapCommand
 import com.profiletailors.smp.platformadmin.application.CompleteOidcBootstrapCommand
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.responses.ApiResponse
@@ -24,7 +23,6 @@ data class BootstrapRequirementsResponse(val currentTermsVersion: String)
 
 data class CompleteBootstrapRequest(
     @field:NotBlank val invitationToken: String,
-    val password: String? = null,
     @field:NotBlank val acceptedTermsVersion: String,
 )
 
@@ -59,27 +57,17 @@ class PlatformBootstrapController(
     ): ResponseEntity<Unit> {
         val sessionAttributes = exchange.session.awaitSingle().attributes
         val pendingIdentity = pendingOnboardingSessionPort.read(sessionAttributes, ADMIN_OIDC_CLIENT_ID)
-        if (pendingIdentity != null) {
-            val principal = mediator.send(
-                CompleteOidcBootstrapCommand(
-                    invitationToken = request.invitationToken,
-                    acceptedTermsVersion = request.acceptedTermsVersion,
-                    identity = pendingIdentity,
-                ),
-            )
-            pendingOnboardingSessionPort.promote(sessionAttributes, principal)
-            return ResponseEntity.status(HttpStatus.ACCEPTED).build()
-        }
-
-        val password = request.password?.takeIf { it.isNotBlank() }
             ?: return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()
-        mediator.send(
-            CompleteBootstrapCommand(
+        val principal = mediator.send(
+            CompleteOidcBootstrapCommand(
                 invitationToken = request.invitationToken,
-                password = password,
                 acceptedTermsVersion = request.acceptedTermsVersion,
+                identity = pendingIdentity,
             ),
         )
+        if (!pendingOnboardingSessionPort.promote(sessionAttributes, pendingIdentity, principal)) {
+            throw OnboardingPromotionFailedException()
+        }
         return ResponseEntity.status(HttpStatus.ACCEPTED).build()
     }
 

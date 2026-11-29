@@ -3,9 +3,15 @@ package com.profiletailors.smp.platformadmin.infrastructure.http
 import com.profiletailors.common.domain.context.PrincipalContext
 import com.profiletailors.common.domain.context.PrincipalContextProvider
 import com.profiletailors.common.domain.context.PrincipalType
+import com.profiletailors.smp.identity.application.PendingOnboardingIdentity
+import com.profiletailors.smp.identity.application.PendingOnboardingSessionPort
 import com.profiletailors.smp.identity.application.RateLimit
+import com.profiletailors.smp.identity.domain.AuthenticatedPrincipal
 import com.profiletailors.smp.platformadmin.application.AcceptInvitationHandler
+import com.profiletailors.smp.platformadmin.application.AcceptOidcInvitationCommand
+import com.profiletailors.smp.platformadmin.application.AcceptOidcInvitationHandler
 import com.profiletailors.smp.platformadmin.application.InvitationAcceptanceResult
+import com.profiletailors.smp.platformadmin.application.OidcInvitationAcceptanceResult
 import com.profiletailors.smp.platformadmin.infrastructure.BCryptTokenHasher
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -235,12 +241,48 @@ class InvitationAcceptanceControllerTest {
         assertEquals(10, throttleMax.captured)
     }
 
-    private fun webClient(rateLimit: RateLimit = RateLimit { _, _, _ -> true }): WebTestClient = WebTestClient
+    @Test
+    fun `committed invitation with failed promotion asks the invitee to sign in again`() {
+        val oidcHandler = mockk<AcceptOidcInvitationHandler>()
+        val pendingSession = mockk<PendingOnboardingSessionPort>()
+        val invitee = PendingOnboardingIdentity(
+            "pt-app",
+            "https://issuer.example",
+            "invitee",
+            "invitee@example.test",
+            true,
+        )
+        val principal = mockk<AuthenticatedPrincipal>()
+        coEvery { principalContextProvider.current() } returns null
+        coEvery { pendingSession.read(any(), "pt-app") } returns invitee
+        coEvery { oidcHandler.handle(AcceptOidcInvitationCommand("raw-invitation-token", invitee)) } returns
+            OidcInvitationAcceptanceResult(InvitationAcceptanceResult("workspace-123", "ACTIVE"), principal)
+        coEvery { pendingSession.promote(any(), invitee, principal) } returns false
+
+        webClient(oidcHandler = oidcHandler, pendingSession = pendingSession)
+            .post()
+            .uri("/api/invitations/accept")
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue("""{"token":"raw-invitation-token"}""")
+            .exchange()
+            .expectStatus().isUnauthorized
+            .expectBody()
+            .jsonPath("$.code").isEqualTo("ONBOARDING_SIGN_IN_AGAIN")
+            .jsonPath("$.workspaceId").doesNotExist()
+    }
+
+    private fun webClient(
+        rateLimit: RateLimit = RateLimit { _, _, _ -> true },
+        oidcHandler: AcceptOidcInvitationHandler? = null,
+        pendingSession: PendingOnboardingSessionPort = PendingOnboardingSessionPort.NOOP,
+    ): WebTestClient = WebTestClient
         .bindToController(
             InvitationAcceptanceController(
                 acceptInvitationHandler = acceptInvitationHandler,
                 principalContextProvider = principalContextProvider,
                 acceptAttemptRateLimit = rateLimit,
+                acceptOidcInvitationHandler = oidcHandler,
+                pendingOnboardingSessionPort = pendingSession,
                 clock = Clock.fixed(Instant.parse("2026-09-17T10:00:00Z"), ZoneOffset.UTC),
             ),
         )

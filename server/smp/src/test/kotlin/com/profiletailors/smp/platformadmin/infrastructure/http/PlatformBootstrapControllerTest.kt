@@ -3,8 +3,10 @@ package com.profiletailors.smp.platformadmin.infrastructure.http
 import com.profiletailors.common.domain.bus.Mediator
 import com.profiletailors.smp.identity.application.CurrentTermsVersion
 import com.profiletailors.smp.identity.application.GetCurrentTermsVersionQuery
-import com.profiletailors.smp.platformadmin.application.CompleteBootstrapCommand
-import com.profiletailors.smp.platformadmin.application.CompleteBootstrapResult
+import com.profiletailors.smp.identity.application.PendingOnboardingIdentity
+import com.profiletailors.smp.identity.application.PendingOnboardingSessionPort
+import com.profiletailors.smp.identity.domain.AuthenticatedPrincipal
+import com.profiletailors.smp.platformadmin.application.CompleteOidcBootstrapCommand
 import com.profiletailors.smp.platformadmin.domain.BootstrapUnavailableException
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -15,11 +17,19 @@ import org.springframework.test.web.reactive.server.WebTestClient
 
 class PlatformBootstrapControllerTest {
     private val mediator: Mediator = mockk()
-    private val controller = PlatformBootstrapController(mediator)
+    private val pendingSession: PendingOnboardingSessionPort = mockk()
+    private val owner = PendingOnboardingIdentity(
+        "pt-admin",
+        "https://issuer.example",
+        "owner",
+        "owner@example.test",
+        true,
+    )
+    private val principal: AuthenticatedPrincipal = mockk()
+    private val controller = PlatformBootstrapController(mediator, pendingSession)
     private val client = WebTestClient.bindToController(controller)
         .controllerAdvice(AdminProblemDetailsHandler())
         .build()
-    private val testPassword = "x".repeat(20)
 
     @Test
     fun `requirements exposes only current terms version`() {
@@ -35,53 +45,53 @@ class PlatformBootstrapControllerTest {
     }
 
     @Test
-    fun `complete accepts only the recipient fields and returns empty accepted response`() {
-        coEvery { mediator.send(any<CompleteBootstrapCommand>()) } returns CompleteBootstrapResult
+    fun `complete claims and promotes the authorized admin identity`() {
+        coEvery { pendingSession.read(any(), "pt-admin") } returns owner
+        coEvery { mediator.send(any<CompleteOidcBootstrapCommand>()) } returns principal
+        coEvery { pendingSession.promote(any(), owner, principal) } returns true
 
-        client.post().uri("/api/bootstrap/complete")
-            .contentType(MediaType.APPLICATION_JSON)
-            .bodyValue(
-                """
-                {
-                  "invitationToken": "single-use-token",
-                  "password": "$testPassword",
-                  "acceptedTermsVersion": "terms-v1.0.0"
-                }
-                """.trimIndent(),
-            )
-            .exchange()
-            .expectStatus().isAccepted
-            .expectBody().isEmpty
+        complete().expectStatus().isAccepted.expectBody().isEmpty
 
         coVerify(exactly = 1) {
-            mediator.send(
-                match<CompleteBootstrapCommand> {
-                    it.invitationToken == "single-use-token" &&
-                        it.password == testPassword &&
-                        it.acceptedTermsVersion == "terms-v1.0.0"
-                },
-            )
+            mediator.send(CompleteOidcBootstrapCommand("single-use-token", "terms-v1.0.0", owner))
         }
     }
 
     @Test
-    fun `unusable credentials return one generic problem code`() {
-        coEvery { mediator.send(any<CompleteBootstrapCommand>()) } throws BootstrapUnavailableException()
+    fun `complete requires a pending admin session even when a password is supplied`() {
+        coEvery { pendingSession.read(any(), "pt-admin") } returns null
 
+        complete(mapOf("password" to "legacy-password")).expectStatus().isUnauthorized
+
+        coVerify(exactly = 0) { mediator.send(any<CompleteOidcBootstrapCommand>()) }
+    }
+
+    @Test
+    fun `committed claim without a promoted session asks the recipient to sign in again`() {
+        coEvery { pendingSession.read(any(), "pt-admin") } returns owner
+        coEvery { mediator.send(any<CompleteOidcBootstrapCommand>()) } returns principal
+        coEvery { pendingSession.promote(any(), owner, principal) } returns false
+
+        complete().expectStatus().isUnauthorized.expectBody()
+            .jsonPath("$.code").isEqualTo("ONBOARDING_SIGN_IN_AGAIN")
+            .jsonPath("$.detail").isEqualTo("Your invitation was claimed. Sign in again with Keycloak to continue.")
+    }
+
+    @Test
+    fun `unusable credentials return one generic problem code`() {
+        coEvery { pendingSession.read(any(), "pt-admin") } returns owner
+        coEvery { mediator.send(any<CompleteOidcBootstrapCommand>()) } throws BootstrapUnavailableException()
+
+        complete().expectStatus().isBadRequest.expectBody()
+            .jsonPath("$.code").isEqualTo("BOOTSTRAP_UNAVAILABLE")
+    }
+
+    private fun complete(additionalFields: Map<String, String> = emptyMap()) =
         client.post().uri("/api/bootstrap/complete")
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(
-                """
-                {
-                  "invitationToken": "invalid-token",
-                  "password": "$testPassword",
-                  "acceptedTermsVersion": "terms-v1.0.0"
-                }
-                """.trimIndent(),
+                mapOf("invitationToken" to "single-use-token", "acceptedTermsVersion" to "terms-v1.0.0") +
+                    additionalFields,
             )
             .exchange()
-            .expectStatus().isBadRequest
-            .expectBody()
-            .jsonPath("$.code").isEqualTo("BOOTSTRAP_UNAVAILABLE")
-    }
 }

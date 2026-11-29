@@ -16,7 +16,11 @@ interface PendingOnboardingSessionPort {
         expectedRegistrationId: String? = null,
     ): PendingOnboardingIdentity?
 
-    suspend fun promote(sessionAttributes: MutableMap<String, Any>, principal: AuthenticatedPrincipal): Boolean
+    suspend fun promote(
+        sessionAttributes: MutableMap<String, Any>,
+        expectedIdentity: PendingOnboardingIdentity,
+        principal: AuthenticatedPrincipal,
+    ): Boolean
 
     companion object {
         val NOOP: PendingOnboardingSessionPort = object : PendingOnboardingSessionPort {
@@ -27,6 +31,7 @@ interface PendingOnboardingSessionPort {
 
             override suspend fun promote(
                 sessionAttributes: MutableMap<String, Any>,
+                expectedIdentity: PendingOnboardingIdentity,
                 principal: AuthenticatedPrincipal,
             ): Boolean = false
         }

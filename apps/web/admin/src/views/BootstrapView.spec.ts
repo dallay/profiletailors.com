@@ -84,38 +84,66 @@ describe('BootstrapView', () => {
     expect(window.sessionStorage.getItem('pt.admin.bootstrap.token')).toBeNull()
   })
 
-  it('shows unavailable message when bootstrap completion rejects the token', async () => {
-    const fetchMock = vi.fn(async (input: string) => {
-      if (input.includes('/api/bootstrap/requirements')) {
-        return Response.json({ currentTermsVersion: 'terms-v1.0.0' })
-      }
-      if (input.includes('/api/auth/onboarding-session')) {
-        return Response.json({
-          active: true,
-          registrationId: 'pt-admin',
-          email: 'owner@profiletailors.com',
-        })
-      }
-      if (input.includes('/api/auth/csrf')) {
-        return Response.json({ token: 'csrf-token' })
-      }
-      return Response.json(
-        { code: 'BOOTSTRAP_UNAVAILABLE' },
-        { status: 400, statusText: 'Bad Request' },
-      )
+  it('shows recovery guidance instead of redirecting when session storage rejects the invitation', async () => {
+    const storage = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Storage unavailable', 'SecurityError')
     })
-    vi.stubGlobal('fetch', fetchMock)
-    const wrapper = mountBootstrap()
-    await flushPromises()
-
-    await wrapper.get('[data-testid="bootstrap-terms-accepted"]').setValue(true)
-    await wrapper.get('[data-testid="bootstrap-form"]').trigger('submit')
-    await flushPromises()
-
-    expect(wrapper.get('[data-testid="bootstrap-error"]').text()).toContain(
-      'Invitation unavailable',
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) =>
+        input.includes('/onboarding-session')
+          ? Response.json({ active: false, email: null })
+          : Response.json({ currentTermsVersion: 'terms-v1.0.0' }),
+      ),
     )
+
+    try {
+      const wrapper = mountBootstrap()
+      await flushPromises()
+      await wrapper.get('[data-testid="bootstrap-keycloak-login"]').trigger('click')
+      expect(wrapper.get('[data-testid="bootstrap-error"]').text()).toContain(
+        'reopen your invitation link before signing in',
+      )
+    } finally {
+      storage.mockRestore()
+    }
   })
+
+  it.each([
+    [400, 'BOOTSTRAP_UNAVAILABLE', 'Invitation unavailable', false],
+    [401, null, 'Unable to complete setup', true],
+    [401, 'ONBOARDING_SIGN_IN_AGAIN', 'Setup is complete. Sign in again', true],
+  ])(
+    'shows the claim error and recovery action for %s %s',
+    async (status, code, message, showLogin) => {
+      const fetchMock = vi.fn(async (input: string) => {
+        if (input.includes('/api/bootstrap/requirements')) {
+          return Response.json({ currentTermsVersion: 'terms-v1.0.0' })
+        }
+        if (input.includes('/api/auth/onboarding-session')) {
+          return Response.json({
+            active: true,
+            registrationId: 'pt-admin',
+            email: 'owner@profiletailors.com',
+          })
+        }
+        if (input.includes('/api/auth/csrf')) {
+          return Response.json({ token: 'csrf-token' })
+        }
+        return Response.json({ code }, { status })
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      const wrapper = mountBootstrap()
+      await flushPromises()
+
+      await wrapper.get('[data-testid="bootstrap-terms-accepted"]').setValue(true)
+      await wrapper.get('[data-testid="bootstrap-form"]').trigger('submit')
+      await flushPromises()
+
+      expect(wrapper.get('[data-testid="bootstrap-error"]').text()).toContain(message)
+      expect(wrapper.find('[data-testid="bootstrap-keycloak-login"]').exists()).toBe(showLogin)
+    },
+  )
 })
 
 function mountBootstrap() {

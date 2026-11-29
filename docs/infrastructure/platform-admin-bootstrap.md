@@ -2,16 +2,16 @@
 
 ## Overview
 
-This document describes the existing local-password bootstrap procedure. It is not a procedure for
-the Keycloak BFF cutover. After cutover, do not use this flow to establish human credentials; the
-Keycloak migration requires an operator-provisioned local principal and approved external-identity
-association before enabling Keycloak access. The replacement operational procedure is not yet
-documented and remains a cutover documentation gap.
+<!-- coderabbit-ai-generated:v1 -->
 
-The initial platform owner is created through a private, interactive container command. The command
-prints one invitation link to the terminal. It does not send the invitation by email. The recipient
-sets a password and accepts the current Terms at the admin `/bootstrap` route. The existing email
-verification email and `/api/auth/verify-email` endpoint remain unchanged.
+<!-- coderabbit-ai-generated-section:v1:79b4d0f2c547cb17d4f89f87e03698b0d96d79495eb29a5d7c2cedf3e2754a36 -->
+
+The initial platform owner is invited through a private, interactive container command. The command
+prints one invitation link to the terminal. The recipient signs in with the matching verified
+Keycloak account through the `pt-admin` client and accepts the current Terms at the admin
+`/bootstrap` route.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 The flow creates no workspace, membership, age-eligibility consent, or customer access. Bootstrap
 Terms acceptance is recorded as ID-free `PLATFORM` consent. Initial invitation and owner-grant audit
@@ -49,11 +49,18 @@ the email twice. If a pending invitation exists, type `REPLACE` at the confirmat
 it. The command fails closed if a platform owner exists, owner status is unavailable, or the email
 belongs to an account.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:5f16f9b140882ea6253faf73c0a56bfb35f89f94a7a089de92d10b36ca15c704 -->
+
 Copy the printed link directly to the intended recipient. The link contains a one-use token and
 expires after 30 minutes. Do not put the link in a ticket, log, shell history, or email. The recipient
-opens the link, reviews the current Terms version, creates a password, and accepts the Terms. The
-backend sends the existing verification email. The recipient must verify the email before the system
-grants `PLATFORM_OWNER`.
+opens the link, signs in with the invited Keycloak account, and accepts the current Terms. A
+successful claim grants `PLATFORM_OWNER` and records its audit event in the same transaction.
+If the browser cannot store the token, allow session storage and reopen the original link.
+If the claim commits but the session does not start, sign in again to open the dashboard.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Troubleshooting
 

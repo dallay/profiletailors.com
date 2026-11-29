@@ -31,6 +31,7 @@ import com.profiletailors.smp.platformadmin.domain.PlatformRoleAssignment
 import com.profiletailors.smp.platformadmin.domain.PlatformRoleAssignmentId
 import com.profiletailors.smp.platformadmin.domain.StaleBootstrapTermsException
 import java.time.Clock
+import java.time.Instant
 import java.util.UUID
 
 data class CompleteOidcBootstrapCommand(
@@ -62,23 +63,7 @@ internal class CompleteOidcBootstrapHandler(
 
         val tokenHash = BootstrapTokenDigest.hash(command.invitationToken)
         val normalizedEmail = command.identity.email.trim().lowercase()
-        val principal = completeBootstrapAtomically(tokenHash, normalizedEmail, currentTermsVersion, command.identity)
-
-        auditPublisher.publish(
-            AdminAuditEvent(
-                eventId = UUID.randomUUID(),
-                occurredAt = clock.instant(),
-                operatorPrincipalId = null,
-                operatorPlatformRoles = emptySet(),
-                actorKind = AdminActorKind.SYSTEM_BOOTSTRAP,
-                action = AdminAuditAction.BOOTSTRAP_OWNER_GRANTED,
-                targetType = TARGET_TYPE,
-                targetId = principal.context.principalId,
-                result = AdminAuditResult.SUCCEEDED,
-                metadata = mapOf("email" to normalizedEmail),
-            ),
-        )
-        return principal
+        return completeBootstrapAtomically(tokenHash, normalizedEmail, currentTermsVersion, command.identity)
     }
 
     private suspend fun completeBootstrapAtomically(
@@ -130,6 +115,8 @@ internal class CompleteOidcBootstrapHandler(
         )
         if (!invitationRepository.complete(principalId, now)) throw BootstrapUnavailableException()
 
+        recordOwnerGrant(principalId, normalizedEmail, now)
+
         AuthenticatedPrincipal(
             context = PrincipalContext(
                 principalId = principalId.toString(),
@@ -141,6 +128,23 @@ internal class CompleteOidcBootstrapHandler(
             ),
             credentialType = CredentialType.JWT,
             emailStatus = EmailStatus.VERIFIED,
+        )
+    }
+
+    private suspend fun recordOwnerGrant(principalId: UUID, normalizedEmail: String, occurredAt: Instant) {
+        auditPublisher.publish(
+            AdminAuditEvent(
+                eventId = UUID.randomUUID(),
+                occurredAt = occurredAt,
+                operatorPrincipalId = null,
+                operatorPlatformRoles = emptySet(),
+                actorKind = AdminActorKind.SYSTEM_BOOTSTRAP,
+                action = AdminAuditAction.BOOTSTRAP_OWNER_GRANTED,
+                targetType = TARGET_TYPE,
+                targetId = principalId.toString(),
+                result = AdminAuditResult.SUCCEEDED,
+                metadata = mapOf("email" to normalizedEmail),
+            ),
         )
     }
 

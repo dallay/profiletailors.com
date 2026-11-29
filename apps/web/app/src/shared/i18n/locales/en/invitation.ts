@@ -1,6 +1,7 @@
 export default {
   title: 'Accept your invitation',
   description: 'Click below to accept the invitation and join your private-beta workspace.',
+  signIn: 'Sign in',
   submit: 'Accept invitation',
   submitting: 'Accepting…',
   accepted: 'Invitation accepted.',
@@ -18,6 +19,8 @@ export default {
     emailMismatch: 'Sign in with the invited email address to accept this invitation.',
     notAcceptable: 'This invitation link is no longer valid or has already been used.',
     notFound: 'We could not find this invitation. It may have been revoked or already accepted.',
+    signInAgain:
+      'Your invitation was accepted. Sign in again with Keycloak to open your workspace.',
     requiresLogin: 'Sign in to your account to accept this invitation.',
     rateLimited: 'Too many attempts. Please wait a moment before trying again.',
     missingToken:

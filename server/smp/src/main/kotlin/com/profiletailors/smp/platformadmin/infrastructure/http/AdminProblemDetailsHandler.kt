@@ -42,10 +42,19 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.server.ServerWebExchange
 import java.net.URI
 
+internal class OnboardingPromotionFailedException : RuntimeException()
+
 @RestControllerAdvice
 class AdminProblemDetailsHandler {
 
     private val logger = LoggerFactory.getLogger(AdminProblemDetailsHandler::class.java)
+
+    @ExceptionHandler(OnboardingPromotionFailedException::class)
+    fun handlePromotionFailure(): ProblemDetail = problem(
+        HttpStatus.UNAUTHORIZED,
+        "ONBOARDING_SIGN_IN_AGAIN",
+        "Your invitation was claimed. Sign in again with Keycloak to continue.",
+    )
 
     @ExceptionHandler(BootstrapUnavailableException::class)
     fun handle(ex: BootstrapUnavailableException): ProblemDetail =

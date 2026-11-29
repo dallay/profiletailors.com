@@ -16,7 +16,7 @@ data class PendingOnboardingSessionResponse(
 @RestController
 @RequestMapping("/api/auth")
 class BffOnboardingSessionController(private val pendingOnboardingSessionManager: PendingOnboardingSessionManager) {
-    @GetMapping("/onboarding-session")
+    @GetMapping("/onboarding-session", version = "1")
     suspend fun current(
         @RequestParam(required = false) client: String?,
         exchange: ServerWebExchange,

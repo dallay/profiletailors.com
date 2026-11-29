@@ -1,15 +1,20 @@
 package com.profiletailors.smp.identity.infrastructure.security
 
 import com.profiletailors.smp.identity.application.PendingOnboardingIdentity
+import com.profiletailors.smp.identity.domain.AuthenticatedPrincipal
+import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.http.HttpStatus
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest
 import org.springframework.mock.web.server.MockServerWebExchange
 import org.springframework.security.authentication.BadCredentialsException
+import org.springframework.security.core.context.SecurityContextImpl
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException
 import org.springframework.security.oauth2.core.OAuth2Error
@@ -17,6 +22,7 @@ import org.springframework.security.oauth2.core.oidc.OidcIdToken
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User
 import org.springframework.security.web.server.WebFilterExchange
+import org.springframework.security.web.server.context.WebSessionServerSecurityContextRepository
 import org.springframework.web.server.WebFilterChain
 import org.springframework.web.util.UriUtils
 import reactor.core.publisher.Mono
@@ -228,6 +234,9 @@ class BffLoginSuccessHandlerTest {
         BffLoginReturnPathCaptureWebFilter().filter(initiationExchange, WebFilterChain { Mono.empty() }).block()
         val session = requireNotNull(initiationExchange.session.block())
 
+        val contextKey = WebSessionServerSecurityContextRepository.DEFAULT_SPRING_SECURITY_CONTEXT_ATTR_NAME
+        session.attributes[contextKey] = SecurityContextImpl()
+
         val callbackExchange = MockServerWebExchange.builder(
             MockServerHttpRequest.get("/login/oauth2/code/pt-admin?code=code&state=state").build(),
         ).session(session).build()
@@ -263,9 +272,41 @@ class BffLoginSuccessHandlerTest {
             "https://admin.profiletailors.com/bootstrap",
             callbackExchange.response.headers.location.toString(),
         )
+        assertNull(session.attributes[contextKey])
         val stored = runBlocking { manager.read(callbackExchange, "pt-admin") }
         assertNotNull(stored)
         assertEquals("owner@profiletailors.com", stored?.email)
         assertNull(runBlocking { manager.read(callbackExchange, "pt-app") })
+    }
+
+    @Test
+    fun `promotion does not consume a replacement session for a different client`() = runBlocking {
+        val manager = PendingOnboardingSessionManager()
+        val exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/").build())
+        val session = requireNotNull(exchange.session.block())
+        val identity = PendingOnboardingIdentity(
+            registrationId = "pt-admin",
+            issuer = "https://issuer.test",
+            subject = "subject",
+            email = "owner@example.test",
+            emailVerified = true,
+        )
+        val replacement = identity.copy(registrationId = "pt-app")
+        val now = Instant.now()
+        val token = OidcIdToken("test-token", now, now.plusSeconds(300), mapOf("sub" to identity.subject))
+        val oidcUser = DefaultOidcUser(emptyList(), token)
+        val principal = mockk<AuthenticatedPrincipal>()
+
+        manager.store(session, identity, oidcUser)
+        manager.store(session, replacement, oidcUser)
+
+        assertFalse(manager.promote(session.attributes, identity, principal))
+        assertEquals(replacement, manager.read(session.attributes))
+        val contextKey = WebSessionServerSecurityContextRepository.DEFAULT_SPRING_SECURITY_CONTEXT_ATTR_NAME
+        assertNull(session.attributes[contextKey])
+
+        assertTrue(manager.promote(session.attributes, replacement, principal))
+        assertNull(manager.read(session.attributes))
+        assertNotNull(session.attributes[contextKey])
     }
 }

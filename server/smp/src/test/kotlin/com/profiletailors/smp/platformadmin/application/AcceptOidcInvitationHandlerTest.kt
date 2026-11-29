@@ -105,6 +105,9 @@ class AcceptOidcInvitationHandlerTest {
                 )
             }
         }
+        coVerify(exactly = 0) {
+            identityRegistrationGateway.createUserIdentity(any(), any(), any(), any(), any(), any(), any())
+        }
         coVerify(exactly = 0) { externalIdentityLinkGateway.create(any(), any(), any()) }
     }
 }

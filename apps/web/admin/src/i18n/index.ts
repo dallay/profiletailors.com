@@ -139,6 +139,14 @@ const locales = {
       'Unable to complete setup. Try again later.',
       'No se pudo completar la configuración. Inténtalo más tarde.',
     ],
+    tokenStorageUnavailable: [
+      'Allow session storage in your browser, then reopen your invitation link before signing in.',
+      'Permite el almacenamiento de sesión en tu navegador y vuelve a abrir el enlace de invitación antes de iniciar sesión.',
+    ],
+    signInAgain: [
+      'Setup is complete. Sign in again with Keycloak to open the admin dashboard.',
+      'La configuración está completa. Vuelve a iniciar sesión con Keycloak para abrir el panel de administración.',
+    ],
     completed: [
       'Platform owner access is configured and linked to your Keycloak account.',
       'El acceso de propietario de la plataforma quedó configurado y vinculado a tu cuenta de Keycloak.',

@@ -37,15 +37,21 @@ class PendingOnboardingSessionManager(
     private val ttl: Duration = Duration.ofMinutes(PENDING_ONBOARDING_TTL_MINUTES),
 ) : PendingOnboardingSessionPort {
     fun store(session: WebSession, identity: PendingOnboardingIdentity, oidcUser: OidcUser) {
-        session.attributes[PENDING_ONBOARDING_ATTRIBUTE] = PendingOnboardingOidcRecord(
-            identity = identity,
-            oidcUser = oidcUser,
-            expiresAt = clock.instant().plus(ttl),
-        )
+        val attributes = session.attributes
+        synchronized(attributes) {
+            attributes.remove(WebSessionServerSecurityContextRepository.DEFAULT_SPRING_SECURITY_CONTEXT_ATTR_NAME)
+            attributes.remove(BffAbsoluteSessionExpiryWebFilter.AUTHENTICATED_AT_ATTRIBUTE)
+            attributes[PENDING_ONBOARDING_ATTRIBUTE] = PendingOnboardingOidcRecord(
+                identity = identity,
+                oidcUser = oidcUser,
+                expiresAt = clock.instant().plus(ttl),
+            )
+        }
     }
 
     fun clear(session: WebSession) {
-        session.attributes.remove(PENDING_ONBOARDING_ATTRIBUTE)
+        val attributes = session.attributes
+        synchronized(attributes) { attributes.remove(PENDING_ONBOARDING_ATTRIBUTE) }
     }
 
     suspend fun read(exchange: ServerWebExchange, expectedRegistrationId: String? = null): PendingOnboardingIdentity? {
@@ -56,43 +62,40 @@ class PendingOnboardingSessionManager(
     override suspend fun read(
         sessionAttributes: MutableMap<String, Any>,
         expectedRegistrationId: String?,
-    ): PendingOnboardingIdentity? = readValidRecord(sessionAttributes, expectedRegistrationId)?.identity
-
-    suspend fun promote(exchange: ServerWebExchange, principal: AuthenticatedPrincipal): Boolean {
-        val session = exchange.session.awaitSingle()
-        return promote(session.attributes, principal)
+    ): PendingOnboardingIdentity? {
+        synchronized(sessionAttributes) {
+            val record = sessionAttributes[PENDING_ONBOARDING_ATTRIBUTE] as? PendingOnboardingOidcRecord ?: return null
+            if (!clock.instant().isBefore(record.expiresAt)) {
+                sessionAttributes.remove(PENDING_ONBOARDING_ATTRIBUTE)
+                return null
+            }
+            return record.identity.takeIf {
+                expectedRegistrationId == null || it.registrationId == expectedRegistrationId
+            }
+        }
     }
 
     override suspend fun promote(
         sessionAttributes: MutableMap<String, Any>,
+        expectedIdentity: PendingOnboardingIdentity,
         principal: AuthenticatedPrincipal,
     ): Boolean {
-        val record = readValidRecord(sessionAttributes, expectedRegistrationId = null) ?: return false
-        sessionAttributes.remove(PENDING_ONBOARDING_ATTRIBUTE)
-        val authentication = OAuth2AuthenticationToken(
-            ResolvedOidcUser(record.oidcUser, principal),
-            record.oidcUser.authorities,
-            record.identity.registrationId,
-        )
-        sessionAttributes[WebSessionServerSecurityContextRepository.DEFAULT_SPRING_SECURITY_CONTEXT_ATTR_NAME] =
-            SecurityContextImpl(authentication)
-        sessionAttributes[BffAbsoluteSessionExpiryWebFilter.AUTHENTICATED_AT_ATTRIBUTE] = clock.instant()
-        return true
-    }
-
-    private fun readValidRecord(
-        sessionAttributes: MutableMap<String, Any>,
-        expectedRegistrationId: String?,
-    ): PendingOnboardingOidcRecord? {
-        val record = sessionAttributes[PENDING_ONBOARDING_ATTRIBUTE] as? PendingOnboardingOidcRecord ?: return null
-        if (!clock.instant().isBefore(record.expiresAt)) {
+        synchronized(sessionAttributes) {
+            val record = sessionAttributes[PENDING_ONBOARDING_ATTRIBUTE] as? PendingOnboardingOidcRecord ?: return false
+            if (record.identity != expectedIdentity || !clock.instant().isBefore(record.expiresAt)) {
+                return false
+            }
+            val authentication = OAuth2AuthenticationToken(
+                ResolvedOidcUser(record.oidcUser, principal),
+                record.oidcUser.authorities,
+                record.identity.registrationId,
+            )
             sessionAttributes.remove(PENDING_ONBOARDING_ATTRIBUTE)
-            return null
+            sessionAttributes[WebSessionServerSecurityContextRepository.DEFAULT_SPRING_SECURITY_CONTEXT_ATTR_NAME] =
+                SecurityContextImpl(authentication)
+            sessionAttributes[BffAbsoluteSessionExpiryWebFilter.AUTHENTICATED_AT_ATTRIBUTE] = clock.instant()
+            return true
         }
-        if (expectedRegistrationId != null && record.identity.registrationId != expectedRegistrationId) {
-            return null
-        }
-        return record
     }
 
     companion object {
