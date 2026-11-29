@@ -58,12 +58,46 @@ class PlatformBootstrapControllerTest {
     }
 
     @Test
-    fun `complete requires a pending admin session even when a password is supplied`() {
+    fun `complete requires a pending admin session regardless of password fields`() {
         coEvery { pendingSession.read(any(), "pt-admin") } returns null
 
-        complete(mapOf("password" to "legacy-password")).expectStatus().isUnauthorized
+        listOf(
+            emptyMap(),
+            mapOf("password" to "   "),
+            mapOf("password" to "legacy-password"),
+        ).forEach { fields ->
+            complete(fields).expectStatus().isUnauthorized
+        }
 
         coVerify(exactly = 0) { mediator.send(any<CompleteOidcBootstrapCommand>()) }
+    }
+
+    @Test
+    fun `complete uses a pending admin oidc identity without requiring a password`() {
+        val pendingIdentity = PendingOnboardingIdentity(
+            registrationId = "pt-admin",
+            issuer = "https://identity.example.test/realm/profile-tailors",
+            subject = "admin-subject",
+            email = "admin@example.test",
+            emailVerified = true,
+        )
+        val principal = mockk<AuthenticatedPrincipal>()
+        coEvery { pendingSession.read(any(), "pt-admin") } returns pendingIdentity
+        coEvery { mediator.send(any<CompleteOidcBootstrapCommand>()) } returns principal
+        coEvery { pendingSession.promote(any(), pendingIdentity, principal) } returns true
+
+        complete().expectStatus().isAccepted.expectBody().isEmpty
+
+        coVerify(exactly = 1) {
+            mediator.send(
+                match<CompleteOidcBootstrapCommand> {
+                    it.invitationToken == "single-use-token" &&
+                        it.acceptedTermsVersion == "terms-v1.0.0" &&
+                        it.identity == pendingIdentity
+                },
+            )
+        }
+        coVerify(exactly = 1) { pendingSession.promote(any(), pendingIdentity, principal) }
     }
 
     @Test
