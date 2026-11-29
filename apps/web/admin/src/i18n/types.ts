@@ -67,15 +67,17 @@ export type MessageSchema = {
     description: string
     loading: string
     requirementsUnavailable: string
+    signInPrompt: string
+    signInAction: string
+    verifiedAccount: string
     termsVersion: string
     termsAcceptance: string
-    password: string
-    passwordHelp: string
     submit: string
     submitting: string
     unavailable: string
     genericError: string
-    emailVerification: string
+    completed: string
+    openDashboard: string
   }
   dashboard: {
     title: string

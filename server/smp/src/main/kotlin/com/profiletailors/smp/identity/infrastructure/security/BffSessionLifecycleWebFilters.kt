@@ -18,6 +18,13 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 
+private const val APP_OIDC_CLIENT_ID = "pt-app"
+private const val ADMIN_OIDC_CLIENT_ID = "pt-admin"
+private const val RETURN_PATH_ATTRIBUTE_PREFIX = "bff.oidc.return-path"
+private val ENCODED_SEPARATOR_REGEX = Regex("%(?:25)*(?:2f|5c)", RegexOption.IGNORE_CASE)
+
+private fun returnPathAttributeKey(clientId: String?): String = "$RETURN_PATH_ATTRIBUTE_PREFIX.$clientId"
+
 class BffAbsoluteSessionExpiryWebFilter(
     private val clock: Clock = Clock.systemUTC(),
     private val absoluteLifetime: Duration = Duration.ofHours(BFF_SESSION_ABSOLUTE_HOURS),
@@ -88,7 +95,7 @@ class BffLoginSuccessHandler(publicAppUrl: String, adminPublicOrigin: String) : 
             else -> throw IllegalArgumentException("Unsupported OIDC client registration: $clientId")
         }
         return exchange.session.flatMap { session ->
-            val returnPath = session.attributes.remove(returnPathAttribute(clientId)) as? String
+            val returnPath = session.attributes.remove(returnPathAttributeKey(clientId)) as? String
             val redirectLocation = safeReturnPath(returnPath)?.let(origin::resolve) ?: origin
             exchange.response.statusCode = HttpStatus.SEE_OTHER
             exchange.response.headers.location = redirectLocation
@@ -97,7 +104,7 @@ class BffLoginSuccessHandler(publicAppUrl: String, adminPublicOrigin: String) : 
     }
 
     private fun safeReturnPath(value: String?): URI? {
-        if (value.isNullOrBlank() || '\\' in value || ENCODED_SEPARATOR.containsMatchIn(value)) return null
+        if (value.isNullOrBlank() || '\\' in value || ENCODED_SEPARATOR_REGEX.containsMatchIn(value)) return null
         val path = try {
             URI.create(value)
         } catch (_: IllegalArgumentException) {
@@ -109,18 +116,13 @@ class BffLoginSuccessHandler(publicAppUrl: String, adminPublicOrigin: String) : 
         }
         return path
     }
-
-    private fun returnPathAttribute(clientId: String?): String = "$RETURN_PATH_ATTRIBUTE_PREFIX.$clientId"
-
-    private companion object {
-        const val APP_OIDC_CLIENT_ID = "pt-app"
-        const val ADMIN_OIDC_CLIENT_ID = "pt-admin"
-        const val RETURN_PATH_ATTRIBUTE_PREFIX = "bff.oidc.return-path"
-        val ENCODED_SEPARATOR = Regex("%(?:25)*(?:2f|5c)", RegexOption.IGNORE_CASE)
-    }
 }
 
-class BffLoginFailureHandler(publicAppUrl: String, adminPublicOrigin: String) : ServerAuthenticationFailureHandler {
+class BffLoginFailureHandler(
+    publicAppUrl: String,
+    adminPublicOrigin: String,
+    private val pendingOnboardingSessionManager: PendingOnboardingSessionManager = PendingOnboardingSessionManager(),
+) : ServerAuthenticationFailureHandler {
     private val appOrigin = appOwnedOrigin(publicAppUrl)
     private val adminOrigin = adminPublicOrigin.takeIf(String::isNotBlank)?.let(::appOwnedOrigin)
 
@@ -135,10 +137,56 @@ class BffLoginFailureHandler(publicAppUrl: String, adminPublicOrigin: String) : 
         } else {
             appOrigin
         }
-        val errorCode = resolveErrorCode(exception)
-        exchange.response.statusCode = HttpStatus.SEE_OTHER
-        exchange.response.headers.location = origin.resolve("/login?error=$errorCode")
-        return exchange.response.setComplete()
+        return exchange.session.flatMap { session ->
+            val onboardingDestination = resolveOnboardingDestination(session, exception, origin)
+            if (onboardingDestination != null && exception is UnlinkedOidcIdentityException) {
+                pendingOnboardingSessionManager.store(session, exception.identity, exception.oidcUser)
+                exchange.response.statusCode = HttpStatus.SEE_OTHER
+                exchange.response.headers.location = onboardingDestination
+                exchange.response.setComplete()
+            } else {
+                pendingOnboardingSessionManager.clear(session)
+                val errorCode = resolveErrorCode(exception)
+                exchange.response.statusCode = HttpStatus.SEE_OTHER
+                exchange.response.headers.location = origin.resolve("/login?error=$errorCode")
+                exchange.response.setComplete()
+            }
+        }
+    }
+
+    private fun resolveOnboardingDestination(
+        session: org.springframework.web.server.WebSession,
+        exception: AuthenticationException,
+        origin: URI,
+    ): URI? {
+        val unlinked = exception as? UnlinkedOidcIdentityException ?: return null
+        val clientId = unlinked.registrationId
+        val allowedPrefix = when (clientId) {
+            ADMIN_OIDC_CLIENT_ID -> BOOTSTRAP_RETURN_PATH_PREFIX
+            APP_OIDC_CLIENT_ID -> INVITATION_RETURN_PATH_PREFIX
+            else -> null
+        }
+        val returnPath = session.attributes.remove(returnPathAttributeKey(clientId)) as? String
+        return if (allowedPrefix != null && returnPath != null) {
+            safeOnboardingReturnPath(returnPath, allowedPrefix)?.let(origin::resolve)
+        } else {
+            null
+        }
+    }
+
+    private fun safeOnboardingReturnPath(value: String, allowedPrefix: String): URI? {
+        if (value.isBlank() || '\\' in value || ENCODED_SEPARATOR_REGEX.containsMatchIn(value)) return null
+        val parsed = try {
+            URI.create(value)
+        } catch (_: IllegalArgumentException) {
+            return null
+        }
+        val rawPath = parsed.rawPath.orEmpty()
+        val isSafePath = !parsed.isAbsolute &&
+            parsed.rawAuthority == null &&
+            rawPath.startsWith(allowedPrefix) &&
+            !rawPath.startsWith("//")
+        return if (isSafePath) parsed else null
     }
 
     private fun resolveErrorCode(exception: AuthenticationException): String {
@@ -148,6 +196,8 @@ class BffLoginFailureHandler(publicAppUrl: String, adminPublicOrigin: String) : 
 
     private companion object {
         const val ADMIN_CALLBACK_PATH = "/login/oauth2/code/pt-admin"
+        const val BOOTSTRAP_RETURN_PATH_PREFIX = "/bootstrap"
+        const val INVITATION_RETURN_PATH_PREFIX = "/invitations/accept"
         const val DEFAULT_ERROR_CODE = "authentication_failed"
         val SAFE_ERROR_CODES = setOf(
             "local_principal_not_eligible",
@@ -178,17 +228,18 @@ class BffLoginReturnPathCaptureWebFilter : WebFilter {
 
         val returnPath = safeReturnPath(exchange.request.queryParams.getFirst(RETURN_TO_PARAMETER))
         return exchange.session.flatMap { session ->
+            val key = returnPathAttributeKey(clientId)
             if (returnPath == null) {
-                session.attributes.remove("$RETURN_PATH_ATTRIBUTE_PREFIX.$clientId")
+                session.attributes.remove(key)
             } else {
-                session.attributes["$RETURN_PATH_ATTRIBUTE_PREFIX.$clientId"] = returnPath
+                session.attributes[key] = returnPath
             }
             chain.filter(exchange)
         }
     }
 
     private fun safeReturnPath(value: String?): String? {
-        if (value.isNullOrBlank() || '\\' in value || ENCODED_SEPARATOR.containsMatchIn(value)) return null
+        if (value.isNullOrBlank() || '\\' in value || ENCODED_SEPARATOR_REGEX.containsMatchIn(value)) return null
         val path = try {
             URI.create(value)
         } catch (_: IllegalArgumentException) {
@@ -204,8 +255,6 @@ class BffLoginReturnPathCaptureWebFilter : WebFilter {
     private companion object {
         const val AUTHORIZATION_PATH_PREFIX = "/oauth2/authorization/"
         const val RETURN_TO_PARAMETER = "returnTo"
-        const val RETURN_PATH_ATTRIBUTE_PREFIX = "bff.oidc.return-path"
-        val OIDC_CLIENT_IDS = setOf("pt-app", "pt-admin")
-        val ENCODED_SEPARATOR = Regex("%(?:25)*(?:2f|5c)", RegexOption.IGNORE_CASE)
+        val OIDC_CLIENT_IDS = setOf(APP_OIDC_CLIENT_ID, ADMIN_OIDC_CLIENT_ID)
     }
 }

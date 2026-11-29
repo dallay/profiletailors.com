@@ -49,8 +49,8 @@ Internal tooling with the same visual language as the dashboard app. No differen
 **Constraints:**
 
 - No customer self-service or public platform administration
-- `/bootstrap` is limited to invitation recipient completion; it does not issue invitations or expose invitation status
-- The bootstrap invitation is delivered only through one-time terminal output; verification email delivery remains unchanged
+- `/bootstrap` is limited to invitation recipient completion via Keycloak (`pt-admin` MFA) claim-by-token; it does not issue invitations, collect local passwords, or expose invitation status
+- The bootstrap invitation is delivered only through one-time terminal output; claiming it with a verified matching Keycloak email creates the local principal, approved `external_identity_links` entry, terms consent, and Platform Owner role atomically
 - No multi-admin support at early-access stage
 
 ## Brand Commitments

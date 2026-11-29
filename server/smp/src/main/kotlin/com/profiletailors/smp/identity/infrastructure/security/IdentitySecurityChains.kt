@@ -77,6 +77,7 @@ class IdentitySecurityChains(
     private fun AuthorizeExchangeSpec.applyLegacyAuthorization() {
         pathMatchers(HttpMethod.GET, *PUBLIC_READ_PATHS).permitAll()
             .pathMatchers(HttpMethod.POST, "/api/auth/verify-email").permitAll()
+            .pathMatchers(HttpMethod.POST, "/api/invitations/accept").permitAll()
             .pathMatchers(HttpMethod.POST, *LEGACY_PUBLIC_WRITE_PATHS).permitAll()
             .pathMatchers(HttpMethod.POST, "/api/waitlists/*/entries").permitAll()
             .anyExchange().authenticated()
@@ -84,7 +85,12 @@ class IdentitySecurityChains(
 
     private fun AuthorizeExchangeSpec.applyTargetAuthorization() {
         pathMatchers(HttpMethod.GET, *PUBLIC_READ_PATHS).permitAll()
-            .pathMatchers(HttpMethod.POST, "/api/auth/logout", "/api/bootstrap/complete").permitAll()
+            .pathMatchers(
+                HttpMethod.POST,
+                "/api/auth/logout",
+                "/api/bootstrap/complete",
+                "/api/invitations/accept",
+            ).permitAll()
             .pathMatchers(HttpMethod.POST, "/api/waitlists/*/entries").permitAll()
             .anyExchange().authenticated()
     }
@@ -92,6 +98,7 @@ class IdentitySecurityChains(
     private companion object {
         val PUBLIC_READ_PATHS = arrayOf(
             "/api/auth/csrf",
+            "/api/auth/onboarding-session",
             "/actuator/health",
             "/actuator/health/**",
             "/api/capabilities/public",
