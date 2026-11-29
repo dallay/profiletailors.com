@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.20](https://github.com/dallay/profiletailors.com/compare/app@v0.3.19...app@v0.3.20) (2026-11-29)
+
+
+### Bug Fixes
+
+* **app:** prefix pt-app BFF login URL with configured API base URL ([#1471](https://github.com/dallay/profiletailors.com/issues/1471)) ([bf489ec](https://github.com/dallay/profiletailors.com/commit/bf489ec99a22484ff5b7169ed3f61ebc7efa9c89))
+
 ## [0.3.19](https://github.com/dallay/profiletailors.com/compare/app@v0.3.18...app@v0.3.19) (2026-11-28)
 
 
