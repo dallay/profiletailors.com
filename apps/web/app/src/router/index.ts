@@ -4,7 +4,7 @@ import HomeView from '@modules/dashboard/presentation/views/HomeView.vue'
 import { useAuthStore } from '@modules/auth/infrastructure/auth.store'
 
 function requiresAuth(route: RouteLocationNormalized) {
-  return route.meta.requiresAuth === true
+  return route.matched.length === 0 || route.meta.requiresAuth === true
 }
 
 function isGuestOnly(route: RouteLocationNormalized) {
@@ -140,6 +140,12 @@ const router = createRouter({
       path: '/integrations/linkedin/callback',
       name: 'linkedin-callback',
       component: () => import('@modules/auth/presentation/LinkedInCallbackView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      name: 'not-found',
+      redirect: '/',
       meta: { requiresAuth: true },
     },
   ],

@@ -7,15 +7,21 @@ import org.springframework.security.config.web.server.ServerHttpSecurity
 import org.springframework.security.config.web.server.ServerHttpSecurity.AuthorizeExchangeSpec
 import org.springframework.security.web.server.SecurityWebFilterChain
 import org.springframework.security.web.server.ServerAuthenticationEntryPoint
+import org.springframework.security.web.server.authentication.ServerAuthenticationFailureHandler
 import org.springframework.security.web.server.authentication.ServerAuthenticationSuccessHandler
 import org.springframework.web.server.WebFilter
+
+data class BffLoginHandlers(
+    val successHandler: ServerAuthenticationSuccessHandler,
+    val failureHandler: ServerAuthenticationFailureHandler,
+)
 
 class IdentitySecurityChains(
     private val jwtPrincipalAuthenticationConverter: JwtPrincipalAuthenticationConverter,
     private val apiKeyPrincipalAuthenticationConverter: ApiKeyPrincipalAuthenticationConverter,
     private val filters: IdentityWebFilters,
     private val authenticationEntryPoint: ServerAuthenticationEntryPoint,
-    private val bffLoginSuccessHandler: ServerAuthenticationSuccessHandler,
+    private val bffLoginHandlers: BffLoginHandlers,
     private val adminMfaFilter: AdminMfaFilter,
 ) {
     fun legacyChain(http: ServerHttpSecurity): SecurityWebFilterChain = http
@@ -27,7 +33,10 @@ class IdentitySecurityChains(
             oauth2.authenticationEntryPoint(authenticationEntryPoint)
             oauth2.jwt { it.jwtAuthenticationConverter(jwtPrincipalAuthenticationConverter) }
         }
-        .oauth2Login { it.authenticationSuccessHandler(bffLoginSuccessHandler) }
+        .oauth2Login {
+            it.authenticationSuccessHandler(bffLoginHandlers.successHandler)
+            it.authenticationFailureHandler(bffLoginHandlers.failureHandler)
+        }
         .addFilterBefore(BffLoginReturnPathCaptureWebFilter(), SecurityWebFiltersOrder.AUTHENTICATION)
         .addFilterBefore(filters.refreshSessionOriginValidation, SecurityWebFiltersOrder.AUTHENTICATION)
         .addFilterBefore(MixedAuthenticationCredentialsWebFilter(), SecurityWebFiltersOrder.AUTHENTICATION)
@@ -43,7 +52,10 @@ class IdentitySecurityChains(
         .cors { }
         .authorizeExchange { it.applyTargetAuthorization() }
         .exceptionHandling { it.authenticationEntryPoint(authenticationEntryPoint) }
-        .oauth2Login { it.authenticationSuccessHandler(bffLoginSuccessHandler) }
+        .oauth2Login {
+            it.authenticationSuccessHandler(bffLoginHandlers.successHandler)
+            it.authenticationFailureHandler(bffLoginHandlers.failureHandler)
+        }
         .addFilterBefore(BffLoginReturnPathCaptureWebFilter(), SecurityWebFiltersOrder.AUTHENTICATION)
         .addFilterBefore(filters.refreshSessionOriginValidation, SecurityWebFiltersOrder.AUTHENTICATION)
         .addFilterBefore(MixedAuthenticationCredentialsWebFilter(), SecurityWebFiltersOrder.AUTHENTICATION)

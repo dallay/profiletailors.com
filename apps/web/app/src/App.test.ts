@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { usePublishingStore } from '@modules/publishing/infrastructure/publishing.store'
+import { useAuthStore } from '@modules/auth/infrastructure/auth.store'
 import { getProviderBadge } from '@shared/lib/provider-styles'
 import AppComponent from './App.vue'
 
@@ -50,6 +51,7 @@ vi.mock('@modules/auth/infrastructure/auth-api', () => ({
   login: vi.fn(),
   register: vi.fn(),
   logoutSession: vi.fn(),
+  fetchWorkspaces: vi.fn().mockResolvedValue([]),
   // Latent gap surfaced by the app-shell refactor: SidebarChannelRow calls
   // proxyImageUrl(channel.avatarUrl) and the original mock did not export it.
   proxyImageUrl: (url: string) => url,
@@ -174,6 +176,14 @@ function mountApp(channels: TestChannel[]) {
 describe('App.vue — avatar rendering', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    const auth = useAuthStore()
+    auth.user = {
+      principalId: '18f3c8ec-b5fd-5d86-ac83-465965479890',
+      email: 'user@example.com',
+      username: 'testuser',
+      emailStatus: 'VERIFIED',
+      displayIdentity: 'Test User',
+    }
     routeState.name = 'dashboard'
     routeState.meta = {}
   })
@@ -187,7 +197,15 @@ describe('App.vue — avatar rendering', () => {
     expect(wrapper.find('.dashboard-shell').exists()).toBe(false)
   })
 
-  it('renders AppShell for routes without standalone metadata', () => {
+  it('does not render AppShell when the user is unauthenticated', () => {
+    const auth = useAuthStore()
+    auth.user = null
+    const wrapper = mountApp([])
+
+    expect(wrapper.find('.dashboard-shell').exists()).toBe(false)
+  })
+
+  it('renders AppShell for authenticated routes without standalone metadata', () => {
     const wrapper = mountApp([])
 
     expect(wrapper.find('.dashboard-shell').exists()).toBe(true)
