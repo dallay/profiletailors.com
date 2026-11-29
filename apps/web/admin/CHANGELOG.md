@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.19](https://github.com/dallay/profiletailors.com/compare/admin@v0.0.18...admin@v0.0.19) (2026-11-29)
+
+
+### Bug Fixes
+
+* **auth:** fail closed on unknown app routes and redirect BFF OIDC failures to app/admin login ([#1473](https://github.com/dallay/profiletailors.com/issues/1473)) ([064e5fb](https://github.com/dallay/profiletailors.com/commit/064e5fb22177c7552a452052476a545c6650a189))
+
 ## [0.0.18](https://github.com/dallay/profiletailors.com/compare/admin@v0.0.17...admin@v0.0.18) (2026-11-27)
 
 
