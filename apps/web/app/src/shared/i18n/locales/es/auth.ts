@@ -4,6 +4,13 @@ export default {
   subtitleLogin: 'Inicia sesión para continuar en tu panel de trabajo.',
   subtitleRegister: 'Comienza a gestionar tus canales con acceso local por email y contraseña.',
   submitLogin: 'Iniciar sesión',
+  loginIdentityError:
+    'No pudimos verificar tu cuenta. Ponte en contacto con el equipo de soporte para iniciar sesión.',
+  loginEligibilityError:
+    'Esta cuenta no puede iniciar sesión aquí. Ponte en contacto con el equipo de soporte si necesitas acceso.',
+  loginAccessDenied:
+    'Se denegó el inicio de sesión. Inténtalo de nuevo o ponte en contacto con el equipo de soporte si necesitas acceso.',
+  loginError: 'No se pudo iniciar sesión. Inténtalo de nuevo.',
   submitRegister: 'Crear cuenta',
   alternateLabelLogin: '¿Necesitas una cuenta?',
   alternateLabelRegister: '¿Ya tienes una cuenta?',

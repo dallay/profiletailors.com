@@ -78,15 +78,31 @@ describe('AuthView orchestration', () => {
   it('renders login immediately without waiting for capabilities', (): void => {
     const wrapper = mountView()
     expect(wrapper.find('[data-testid="login"]').exists()).toBe(true)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     expect(load).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['invalid_oidc_identity', 'auth.loginIdentityError'],
+    ['local_principal_not_eligible', 'auth.loginEligibilityError'],
+    ['access_denied', 'auth.loginAccessDenied'],
+    ['authentication_failed', 'auth.loginError'],
+    ['Unexpected exception details', 'auth.loginError'],
+    [['invalid_oidc_identity', 'Unexpected exception details'], 'auth.loginError'],
+  ])('shows only the safe login message for %j', (error, message) => {
+    route.query = { error }
+
+    expect(mountView().get('[role="alert"]').text()).toBe(message)
   })
 
   it('fails closed in place on register after capabilities resolve', (): void => {
     route.name = 'register'
+    route.query = { error: 'invalid_oidc_identity' }
     capabilities.resolved = true
     const wrapper = mountView()
     expect(wrapper.find('[data-testid="unavailable"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="register"]').exists()).toBe(false)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
 
   it('renders BFF login as a separate flow from invitation registration', async (): Promise<void> => {

@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { usePublishingStore } from '@modules/publishing/infrastructure/publishing.store'
+import { useAuthStore } from '@modules/auth/infrastructure/auth.store'
 import { getProviderBadge } from '@shared/lib/provider-styles'
 import AppComponent from './App.vue'
 
@@ -10,7 +12,14 @@ import AppComponent from './App.vue'
 // ---------------------------------------------------------------------------
 
 const mockT = (key: string) => key
-const routeState = { name: 'dashboard', path: '/', query: {}, meta: {} as Record<string, boolean> }
+const routeState = {
+  name: 'dashboard',
+  path: '/',
+  fullPath: '/',
+  query: {},
+  meta: {} as Record<string, boolean>,
+}
+const replace = vi.hoisted(() => vi.fn())
 const sidebarContext = vi.hoisted(() => ({
   isMobile: { value: false },
   setOpenMobile: vi.fn(),
@@ -33,7 +42,7 @@ vi.mock('vue-router', () => ({
   useRoute: () => routeState,
   useRouter: () => ({
     push: vi.fn(),
-    replace: vi.fn(),
+    replace,
     beforeEach: vi.fn(() => vi.fn()),
     afterEach: vi.fn(() => vi.fn()),
     onError: vi.fn(() => vi.fn()),
@@ -50,6 +59,7 @@ vi.mock('@modules/auth/infrastructure/auth-api', () => ({
   login: vi.fn(),
   register: vi.fn(),
   logoutSession: vi.fn(),
+  fetchWorkspaces: vi.fn().mockResolvedValue([]),
   // Latent gap surfaced by the app-shell refactor: SidebarChannelRow calls
   // proxyImageUrl(channel.avatarUrl) and the original mock did not export it.
   proxyImageUrl: (url: string) => url,
@@ -174,7 +184,17 @@ function mountApp(channels: TestChannel[]) {
 describe('App.vue — avatar rendering', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    const auth = useAuthStore()
+    auth.user = {
+      principalId: '18f3c8ec-b5fd-5d86-ac83-465965479890',
+      email: 'user@example.com',
+      username: 'testuser',
+      emailStatus: 'VERIFIED',
+      displayIdentity: 'Test User',
+    }
+    replace.mockClear()
     routeState.name = 'dashboard'
+    routeState.fullPath = '/'
     routeState.meta = {}
   })
 
@@ -187,7 +207,41 @@ describe('App.vue — avatar rendering', () => {
     expect(wrapper.find('.dashboard-shell').exists()).toBe(false)
   })
 
-  it('renders AppShell for routes without standalone metadata', () => {
+  it('does not render AppShell when the user is unauthenticated', () => {
+    const auth = useAuthStore()
+    auth.user = null
+    const wrapper = mountApp([])
+
+    expect(wrapper.find('.dashboard-shell').exists()).toBe(false)
+  })
+
+  it('replaces the current dashboard route with login after session loss', async () => {
+    routeState.fullPath = '/scheduler?view=list#today'
+    const wrapper = mountApp([])
+    expect(wrapper.find('.dashboard-shell').exists()).toBe(true)
+
+    useAuthStore().clearLocalSession()
+    await nextTick()
+
+    expect(wrapper.find('.dashboard-shell').exists()).toBe(false)
+    expect(replace).toHaveBeenCalledExactlyOnceWith({
+      path: '/login',
+      query: { redirect: '/scheduler?view=list#today' },
+    })
+  })
+
+  it('keeps standalone routes in place after session loss', async () => {
+    routeState.meta = { standalone: true }
+    const wrapper = mountApp([])
+
+    useAuthStore().clearLocalSession()
+    await nextTick()
+
+    expect(wrapper.find('.router-view').exists()).toBe(true)
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it('renders AppShell for authenticated routes without standalone metadata', () => {
     const wrapper = mountApp([])
 
     expect(wrapper.find('.dashboard-shell').exists()).toBe(true)

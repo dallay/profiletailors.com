@@ -30,6 +30,7 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.web.server.SecurityWebFilterChain
 import org.springframework.security.web.server.ServerAuthenticationEntryPoint
+import org.springframework.security.web.server.authentication.ServerAuthenticationFailureHandler
 import org.springframework.security.web.server.authentication.ServerAuthenticationSuccessHandler
 import org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher
 import org.springframework.web.cors.CorsConfiguration
@@ -94,6 +95,18 @@ class BffSessionConfiguration {
         @Value("\${app.email.public-app-url}") publicAppUrl: String,
         @Value("\${app.security.cors.admin-public-origin:}") adminPublicOrigin: String,
     ): ServerAuthenticationSuccessHandler = BffLoginSuccessHandler(publicAppUrl, adminPublicOrigin)
+
+    @Bean
+    fun bffLoginFailureHandler(
+        @Value("\${app.email.public-app-url}") publicAppUrl: String,
+        @Value("\${app.security.cors.admin-public-origin:}") adminPublicOrigin: String,
+    ): ServerAuthenticationFailureHandler = BffLoginFailureHandler(publicAppUrl, adminPublicOrigin)
+
+    @Bean
+    fun bffLoginHandlers(
+        bffLoginSuccessHandler: ServerAuthenticationSuccessHandler,
+        bffLoginFailureHandler: ServerAuthenticationFailureHandler,
+    ): BffLoginHandlers = BffLoginHandlers(bffLoginSuccessHandler, bffLoginFailureHandler)
 }
 
 @ConfigurationProperties(prefix = "app.security.cors")
@@ -196,14 +209,14 @@ class IdentitySecurityConfiguration {
         apiKeyPrincipalAuthenticationConverter: ApiKeyPrincipalAuthenticationConverter,
         filters: IdentityWebFilters,
         authenticationEntryPoint: ServerAuthenticationEntryPoint,
-        bffLoginSuccessHandler: ServerAuthenticationSuccessHandler,
+        bffLoginHandlers: BffLoginHandlers,
         adminMfaFilter: AdminMfaFilter,
     ): IdentitySecurityChains = IdentitySecurityChains(
         jwtPrincipalAuthenticationConverter,
         apiKeyPrincipalAuthenticationConverter,
         filters,
         authenticationEntryPoint,
-        bffLoginSuccessHandler,
+        bffLoginHandlers,
         adminMfaFilter,
     )
 

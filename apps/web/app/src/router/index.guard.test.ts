@@ -142,4 +142,24 @@ describe('router real guard navigation', { timeout: 15000 }, () => {
 
     expect(router.currentRoute.value.path).toBe('/register')
   })
+
+  it('redirects unauthenticated user from an unknown route to /login', async () => {
+    mockGetBffSession.mockRejectedValue({ status: 401 })
+    const { default: router } = await import('./index')
+
+    await router.push('/oauth2/authorization/pt-app?returnTo=%2Fsettings')
+    await router.isReady()
+
+    expect(router.currentRoute.value.path).toBe('/login')
+  })
+
+  it('redirects authenticated user from an unknown route to /', async () => {
+    mockGetBffSession.mockResolvedValue(fakeProfile)
+    const { default: router } = await import('./index')
+
+    await router.push('/non-existent-path')
+    await router.isReady()
+
+    expect(router.currentRoute.value.path).toBe('/')
+  })
 })

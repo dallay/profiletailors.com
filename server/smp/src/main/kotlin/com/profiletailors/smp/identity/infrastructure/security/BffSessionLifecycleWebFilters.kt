@@ -2,9 +2,12 @@ package com.profiletailors.smp.identity.infrastructure.security
 
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.Authentication
+import org.springframework.security.core.AuthenticationException
 import org.springframework.security.core.context.ReactiveSecurityContextHolder
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException
 import org.springframework.security.web.server.WebFilterExchange
+import org.springframework.security.web.server.authentication.ServerAuthenticationFailureHandler
 import org.springframework.security.web.server.authentication.ServerAuthenticationSuccessHandler
 import org.springframework.web.server.ServerWebExchange
 import org.springframework.web.server.WebFilter
@@ -107,19 +110,6 @@ class BffLoginSuccessHandler(publicAppUrl: String, adminPublicOrigin: String) : 
         return path
     }
 
-    private fun appOwnedOrigin(configuredUrl: String): URI {
-        val configuredUri = URI.create(configuredUrl)
-        require(
-            configuredUri.scheme == "https" &&
-                configuredUri.host != null &&
-                configuredUri.userInfo == null &&
-                configuredUri.path in listOf("", "/") &&
-                configuredUri.query == null &&
-                configuredUri.fragment == null,
-        )
-        return URI(configuredUri.scheme, null, configuredUri.host, configuredUri.port, "/", null, null)
-    }
-
     private fun returnPathAttribute(clientId: String?): String = "$RETURN_PATH_ATTRIBUTE_PREFIX.$clientId"
 
     private companion object {
@@ -128,6 +118,56 @@ class BffLoginSuccessHandler(publicAppUrl: String, adminPublicOrigin: String) : 
         const val RETURN_PATH_ATTRIBUTE_PREFIX = "bff.oidc.return-path"
         val ENCODED_SEPARATOR = Regex("%(?:25)*(?:2f|5c)", RegexOption.IGNORE_CASE)
     }
+}
+
+class BffLoginFailureHandler(publicAppUrl: String, adminPublicOrigin: String) : ServerAuthenticationFailureHandler {
+    private val appOrigin = appOwnedOrigin(publicAppUrl)
+    private val adminOrigin = adminPublicOrigin.takeIf(String::isNotBlank)?.let(::appOwnedOrigin)
+
+    override fun onAuthenticationFailure(
+        webFilterExchange: WebFilterExchange,
+        exception: AuthenticationException,
+    ): Mono<Void> {
+        val exchange = webFilterExchange.exchange
+        val path = exchange.request.path.pathWithinApplication().value()
+        val origin = if (path == ADMIN_CALLBACK_PATH && adminOrigin != null) {
+            adminOrigin
+        } else {
+            appOrigin
+        }
+        val errorCode = resolveErrorCode(exception)
+        exchange.response.statusCode = HttpStatus.SEE_OTHER
+        exchange.response.headers.location = origin.resolve("/login?error=$errorCode")
+        return exchange.response.setComplete()
+    }
+
+    private fun resolveErrorCode(exception: AuthenticationException): String {
+        val rawCode = (exception as? OAuth2AuthenticationException)?.error?.errorCode
+        return if (rawCode != null && rawCode in SAFE_ERROR_CODES) rawCode else DEFAULT_ERROR_CODE
+    }
+
+    private companion object {
+        const val ADMIN_CALLBACK_PATH = "/login/oauth2/code/pt-admin"
+        const val DEFAULT_ERROR_CODE = "authentication_failed"
+        val SAFE_ERROR_CODES = setOf(
+            "local_principal_not_eligible",
+            "invalid_oidc_identity",
+            "access_denied",
+        )
+    }
+}
+
+internal fun appOwnedOrigin(configuredUrl: String): URI {
+    val configuredUri = URI.create(configuredUrl)
+    require(
+        configuredUri.scheme == "https" &&
+            configuredUri.host != null &&
+            configuredUri.userInfo == null &&
+            configuredUri.path in listOf("", "/") &&
+            configuredUri.query == null &&
+            configuredUri.fragment == null,
+    )
+    return URI(configuredUri.scheme, null, configuredUri.host, configuredUri.port, "/", null, null)
 }
 
 class BffLoginReturnPathCaptureWebFilter : WebFilter {

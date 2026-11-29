@@ -2,9 +2,13 @@ package com.profiletailors.smp.identity.infrastructure.security
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.springframework.http.HttpStatus
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest
 import org.springframework.mock.web.server.MockServerWebExchange
+import org.springframework.security.authentication.BadCredentialsException
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException
+import org.springframework.security.oauth2.core.OAuth2Error
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User
 import org.springframework.security.web.server.WebFilterExchange
 import org.springframework.web.server.WebFilterChain
@@ -141,5 +145,68 @@ class BffLoginSuccessHandlerTest {
         ).block()
 
         assertEquals(expected, exchange.response.headers.location.toString())
+    }
+
+    @Test
+    fun `pt-app failure redirects to app login with safe error code`() {
+        val exchange = MockServerWebExchange.from(
+            MockServerHttpRequest.get("/login/oauth2/code/pt-app?code=code&state=state").build(),
+        )
+
+        BffLoginFailureHandler(
+            "https://app.profiletailors.com/",
+            "https://admin.profiletailors.com/",
+        ).onAuthenticationFailure(
+            WebFilterExchange(exchange, WebFilterChain { Mono.empty() }),
+            OAuth2AuthenticationException(OAuth2Error("local_principal_not_eligible")),
+        ).block()
+
+        assertEquals(HttpStatus.SEE_OTHER, exchange.response.statusCode)
+        assertEquals(
+            "https://app.profiletailors.com/login?error=local_principal_not_eligible",
+            exchange.response.headers.location.toString(),
+        )
+    }
+
+    @Test
+    fun `pt-admin failure redirects to admin login with safe error code`() {
+        val exchange = MockServerWebExchange.from(
+            MockServerHttpRequest.get("/login/oauth2/code/pt-admin?code=code&state=state").build(),
+        )
+
+        BffLoginFailureHandler(
+            "https://app.profiletailors.com/",
+            "https://admin.profiletailors.com/",
+        ).onAuthenticationFailure(
+            WebFilterExchange(exchange, WebFilterChain { Mono.empty() }),
+            OAuth2AuthenticationException(OAuth2Error("invalid_oidc_identity")),
+        ).block()
+
+        assertEquals(HttpStatus.SEE_OTHER, exchange.response.statusCode)
+        assertEquals(
+            "https://admin.profiletailors.com/login?error=invalid_oidc_identity",
+            exchange.response.headers.location.toString(),
+        )
+    }
+
+    @Test
+    fun `unknown authentication failure collapses to generic authentication_failed code`() {
+        val exchange = MockServerWebExchange.from(
+            MockServerHttpRequest.get("/login/oauth2/code/pt-app?code=code&state=state").build(),
+        )
+
+        BffLoginFailureHandler(
+            "https://app.profiletailors.com/",
+            "https://admin.profiletailors.com/",
+        ).onAuthenticationFailure(
+            WebFilterExchange(exchange, WebFilterChain { Mono.empty() }),
+            BadCredentialsException("internal secret mismatch"),
+        ).block()
+
+        assertEquals(HttpStatus.SEE_OTHER, exchange.response.statusCode)
+        assertEquals(
+            "https://app.profiletailors.com/login?error=authentication_failed",
+            exchange.response.headers.location.toString(),
+        )
     }
 }
