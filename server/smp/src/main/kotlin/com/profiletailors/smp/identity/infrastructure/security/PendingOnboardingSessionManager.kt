@@ -76,10 +76,11 @@ class PendingOnboardingSessionManager(
     }
 
     override suspend fun promote(
-        sessionAttributes: MutableMap<String, Any>,
+        rotateSession: suspend () -> MutableMap<String, Any>,
         expectedIdentity: PendingOnboardingIdentity,
         principal: AuthenticatedPrincipal,
     ): Boolean {
+        val sessionAttributes = rotateSession()
         synchronized(sessionAttributes) {
             val record = sessionAttributes[PENDING_ONBOARDING_ATTRIBUTE] as? PendingOnboardingOidcRecord ?: return false
             if (record.identity != expectedIdentity || !clock.instant().isBefore(record.expiresAt)) {

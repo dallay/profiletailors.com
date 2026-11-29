@@ -35,12 +35,15 @@ describe('BootstrapView', () => {
 
     expect(sequence.indexOf('fragment-clear')).toBeLessThan(sequence.indexOf('fetch'))
     expect(window.location.hash).toBe('')
+    expect(window.sessionStorage.getItem('pt.admin.bootstrap.token')).toBe('one-use-token')
     expect(wrapper.find('[data-testid="bootstrap-keycloak-login"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="bootstrap-password"]').exists()).toBe(false)
     historyReplace.mockRestore()
   })
 
-  it('requires Terms acceptance and submits Keycloak claim-by-token bootstrap without password', async () => {
+  it('requires Terms acceptance and submits a stored invitation token after Keycloak sign-in', async () => {
+    window.history.replaceState(null, '', '/bootstrap')
+    window.sessionStorage.setItem('pt.admin.bootstrap.token', 'one-use-token')
     const fetchMock = vi.fn(async (input: string, _init?: RequestInit) => {
       if (input.includes('/api/bootstrap/requirements')) {
         return Response.json({ currentTermsVersion: 'terms-v1.0.0' })
@@ -104,6 +107,33 @@ describe('BootstrapView', () => {
       expect(wrapper.get('[data-testid="bootstrap-error"]').text()).toContain(
         'reopen your invitation link before signing in',
       )
+    } finally {
+      storage.mockRestore()
+    }
+  })
+
+  it('shows recovery guidance without a claim form when the stored invitation cannot be read', async () => {
+    window.history.replaceState(null, '', '/bootstrap')
+    const storage = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('Storage unavailable', 'SecurityError')
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) =>
+        input.includes('/onboarding-session')
+          ? Response.json({ active: true, email: 'owner@example.test' })
+          : Response.json({ currentTermsVersion: 'terms-v1.0.0' }),
+      ),
+    )
+
+    try {
+      const wrapper = mountBootstrap()
+      await flushPromises()
+
+      expect(wrapper.get('[role="alert"]').text()).toContain(
+        'reopen your invitation link before signing in',
+      )
+      expect(wrapper.find('[data-testid="bootstrap-form"]').exists()).toBe(false)
     } finally {
       storage.mockRestore()
     }

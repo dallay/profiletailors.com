@@ -9,13 +9,17 @@ import com.profiletailors.smp.identity.domain.EmailStatus
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.reactor.awaitSingle
+import kotlinx.coroutines.reactor.awaitSingleOrNull
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest
 import org.springframework.mock.web.server.MockServerWebExchange
 import org.springframework.security.core.context.SecurityContextImpl
@@ -88,16 +92,17 @@ class PendingOnboardingSessionManagerTest {
     }
 
     @Test
-    fun `promote replaces a valid pending record with an authenticated security context`() = runTest {
-        val attributes = storedAttributes()
+    fun `promote writes the authenticated context only to the attributes returned by rotation`() = runTest {
+        val originalAttributes = storedAttributes()
+        val attributes = originalAttributes.toMutableMap()
         val principal = principal()
 
-        assertTrue(manager.promote(attributes, identity, principal))
+        assertTrue(manager.promote({ attributes }, identity, principal))
+        val contextKey = WebSessionServerSecurityContextRepository.DEFAULT_SPRING_SECURITY_CONTEXT_ATTR_NAME
+        assertNull(originalAttributes[contextKey])
         assertFalse(attributes.containsKey(PendingOnboardingSessionManager.PENDING_ONBOARDING_ATTRIBUTE))
 
-        val securityContext = attributes[
-            WebSessionServerSecurityContextRepository.DEFAULT_SPRING_SECURITY_CONTEXT_ATTR_NAME,
-        ] as? SecurityContextImpl
+        val securityContext = attributes[contextKey] as? SecurityContextImpl
         assertNotNull(securityContext)
         val authentication = securityContext?.authentication as? OAuth2AuthenticationToken
         assertNotNull(authentication)
@@ -111,20 +116,35 @@ class PendingOnboardingSessionManagerTest {
 
     @Test
     fun `promote returns false when no pending record exists`() = runTest {
-        assertFalse(manager.promote(mutableMapOf(), identity, principal()))
+        assertFalse(manager.promote({ mutableMapOf() }, identity, principal()))
     }
 
-    @Test
-    fun `promote replaces a pending identity in the server web exchange session`() = runTest {
+    @ParameterizedTest
+    @ValueSource(strings = ["pt-app", "pt-admin"])
+    fun `promote rotates the session for either onboarding client`(registrationId: String) = runTest {
         val exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/").build())
-        manager.store(exchange.session.awaitSingle(), identity, oidcUser)
+        val session = exchange.session.awaitSingle()
+        val originalId = session.id
+        val pendingIdentity = identity.copy(registrationId = registrationId)
+        manager.store(session, pendingIdentity, oidcUser)
 
-        assertTrue(manager.promote(exchange.session.awaitSingle().attributes, identity, principal()))
-        assertFalse(
-            exchange.session.awaitSingle().attributes.containsKey(
-                PendingOnboardingSessionManager.PENDING_ONBOARDING_ATTRIBUTE,
-            ),
+        val promoted = manager.promote(
+            rotateSession = {
+                session.changeSessionId().awaitSingleOrNull()
+                session.attributes
+            },
+            expectedIdentity = pendingIdentity,
+            principal = principal(),
         )
+
+        assertTrue(promoted)
+        assertNotEquals(originalId, session.id)
+        assertNull(manager.read(exchange))
+        val context = session.attributes[
+            WebSessionServerSecurityContextRepository.DEFAULT_SPRING_SECURITY_CONTEXT_ATTR_NAME,
+        ] as? SecurityContextImpl
+        val authentication = context?.authentication as? OAuth2AuthenticationToken
+        assertEquals(registrationId, authentication?.authorizedClientRegistrationId)
     }
 
     private fun storedAttributes(): MutableMap<String, Any> {

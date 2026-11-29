@@ -11,6 +11,7 @@ import com.profiletailors.smp.platformadmin.application.AcceptOidcInvitationHand
 import com.profiletailors.smp.platformadmin.application.InvitationAcceptanceResult
 import com.profiletailors.smp.platformadmin.domain.InvitationRateLimitExceededException
 import kotlinx.coroutines.reactor.awaitSingle
+import kotlinx.coroutines.reactor.awaitSingleOrNull
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.PostMapping
@@ -70,8 +71,8 @@ class InvitationAcceptanceController(
         request: AcceptInvitationRequest,
         exchange: ServerWebExchange,
     ): ResponseEntity<InvitationAcceptanceResult> {
-        val sessionAttributes = exchange.session.awaitSingle().attributes
-        val pendingIdentity = pendingOnboardingSessionPort.read(sessionAttributes, APP_OIDC_CLIENT_ID)
+        val session = exchange.session.awaitSingle()
+        val pendingIdentity = pendingOnboardingSessionPort.read(session.attributes, APP_OIDC_CLIENT_ID)
         val oidcHandler = acceptOidcInvitationHandler
         if (pendingIdentity == null || oidcHandler == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()
@@ -86,7 +87,15 @@ class InvitationAcceptanceController(
                 identity = pendingIdentity,
             ),
         )
-        if (!pendingOnboardingSessionPort.promote(sessionAttributes, pendingIdentity, result.principal)) {
+        val promoted = pendingOnboardingSessionPort.promote(
+            rotateSession = {
+                session.changeSessionId().awaitSingleOrNull()
+                session.attributes
+            },
+            expectedIdentity = pendingIdentity,
+            principal = result.principal,
+        )
+        if (!promoted) {
             throw OnboardingPromotionFailedException()
         }
         return ResponseEntity.ok(result.acceptance)

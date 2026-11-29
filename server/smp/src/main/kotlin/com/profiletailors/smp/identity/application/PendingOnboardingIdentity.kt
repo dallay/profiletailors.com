@@ -17,7 +17,7 @@ interface PendingOnboardingSessionPort {
     ): PendingOnboardingIdentity?
 
     suspend fun promote(
-        sessionAttributes: MutableMap<String, Any>,
+        rotateSession: suspend () -> MutableMap<String, Any>,
         expectedIdentity: PendingOnboardingIdentity,
         principal: AuthenticatedPrincipal,
     ): Boolean
@@ -30,7 +30,7 @@ interface PendingOnboardingSessionPort {
             ): PendingOnboardingIdentity? = null
 
             override suspend fun promote(
-                sessionAttributes: MutableMap<String, Any>,
+                rotateSession: suspend () -> MutableMap<String, Any>,
                 expectedIdentity: PendingOnboardingIdentity,
                 principal: AuthenticatedPrincipal,
             ): Boolean = false

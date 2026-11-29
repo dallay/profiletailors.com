@@ -3,6 +3,7 @@ package com.profiletailors.smp.identity.infrastructure.security
 import com.profiletailors.smp.identity.application.PendingOnboardingIdentity
 import com.profiletailors.smp.identity.domain.AuthenticatedPrincipal
 import io.mockk.mockk
+import kotlinx.coroutines.reactor.awaitSingleOrNull
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -300,12 +301,16 @@ class BffLoginSuccessHandlerTest {
         manager.store(session, identity, oidcUser)
         manager.store(session, replacement, oidcUser)
 
-        assertFalse(manager.promote(session.attributes, identity, principal))
+        val rotateSession: suspend () -> MutableMap<String, Any> = {
+            session.changeSessionId().awaitSingleOrNull()
+            session.attributes
+        }
+        assertFalse(manager.promote(rotateSession, identity, principal))
         assertEquals(replacement, manager.read(session.attributes))
         val contextKey = WebSessionServerSecurityContextRepository.DEFAULT_SPRING_SECURITY_CONTEXT_ATTR_NAME
         assertNull(session.attributes[contextKey])
 
-        assertTrue(manager.promote(session.attributes, replacement, principal))
+        assertTrue(manager.promote(rotateSession, replacement, principal))
         assertNull(manager.read(session.attributes))
         assertNotNull(session.attributes[contextKey])
     }

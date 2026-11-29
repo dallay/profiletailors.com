@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import kotlinx.coroutines.reactor.awaitSingle
+import kotlinx.coroutines.reactor.awaitSingleOrNull
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
@@ -55,8 +56,8 @@ class PlatformBootstrapController(
         @Valid @RequestBody request: CompleteBootstrapRequest,
         exchange: ServerWebExchange,
     ): ResponseEntity<Unit> {
-        val sessionAttributes = exchange.session.awaitSingle().attributes
-        val pendingIdentity = pendingOnboardingSessionPort.read(sessionAttributes, ADMIN_OIDC_CLIENT_ID)
+        val session = exchange.session.awaitSingle()
+        val pendingIdentity = pendingOnboardingSessionPort.read(session.attributes, ADMIN_OIDC_CLIENT_ID)
             ?: return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()
         val principal = mediator.send(
             CompleteOidcBootstrapCommand(
@@ -65,7 +66,15 @@ class PlatformBootstrapController(
                 identity = pendingIdentity,
             ),
         )
-        if (!pendingOnboardingSessionPort.promote(sessionAttributes, pendingIdentity, principal)) {
+        val promoted = pendingOnboardingSessionPort.promote(
+            rotateSession = {
+                session.changeSessionId().awaitSingleOrNull()
+                session.attributes
+            },
+            expectedIdentity = pendingIdentity,
+            principal = principal,
+        )
+        if (!promoted) {
             throw OnboardingPromotionFailedException()
         }
         return ResponseEntity.status(HttpStatus.ACCEPTED).build()

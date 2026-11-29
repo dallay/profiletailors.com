@@ -7,16 +7,19 @@ const BOOTSTRAP_TOKEN_STORAGE_KEY = 'pt.admin.bootstrap.token'
 
 const { t } = useI18n()
 const { token: invitationToken, storageFailed } = consumeInvitationToken()
+const storageReadFailed = storageFailed && !invitationToken
 const currentTermsVersion = ref<string | null>(null)
 const verifiedEmail = ref<string | null>(null)
 const acceptedTerms = ref(false)
-const loading = ref(true)
+const loading = ref(!storageReadFailed)
 const pending = ref(false)
 const completed = ref(false)
 const error = ref<string | null>(null)
 const errorAlert = ref<HTMLElement | null>(null)
 
-onMounted(loadRequirements)
+if (!storageReadFailed) {
+  onMounted(loadRequirements)
+}
 
 async function loadRequirements(): Promise<void> {
   try {
@@ -122,7 +125,7 @@ function consumeInvitationToken(): { token: string | null; storageFailed: boolea
   try {
     return { token: window.sessionStorage.getItem(BOOTSTRAP_TOKEN_STORAGE_KEY) || null, storageFailed: false }
   } catch {
-    return { token: null, storageFailed: false }
+    return { token: null, storageFailed: true }
   }
 }
 
@@ -182,6 +185,10 @@ function isCsrfResponse(value: unknown): value is { token: string } {
           {{ t('bootstrap.openDashboard') }}
         </a>
       </div>
+
+      <p v-else-if="storageReadFailed" role="alert" data-testid="bootstrap-error" class="mb-5 rounded-2xl border border-error/30 bg-error/10 px-4 py-3 text-sm text-error">
+        {{ t('bootstrap.tokenStorageUnavailable') }}
+      </p>
 
       <template v-else>
         <p v-if="error && error !== 'requirementsUnavailable'" ref="errorAlert" role="alert" tabindex="-1" data-testid="bootstrap-error" class="mb-5 rounded-2xl border border-error/30 bg-error/10 px-4 py-3 text-sm text-error">
