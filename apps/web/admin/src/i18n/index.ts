@@ -116,8 +116,8 @@ const locales = {
       'La configuración inicial no está disponible. Inténtalo más tarde.',
     ],
     signInPrompt: [
-      'Continue with Keycloak (MFA required) to verify your operator identity before claiming this bootstrap invitation.',
-      'Continúa con Keycloak (requiere MFA) para verificar tu identidad de operador antes de canjear esta invitación de configuración inicial.',
+      'Continue with Keycloak to verify your operator identity before claiming this bootstrap invitation.',
+      'Continúa con Keycloak para verificar tu identidad de operador antes de canjear esta invitación de configuración inicial.',
     ],
     signInAction: ['Continue with Keycloak', 'Continuar con Keycloak'],
     verifiedAccount: [
