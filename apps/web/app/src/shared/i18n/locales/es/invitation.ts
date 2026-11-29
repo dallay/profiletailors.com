@@ -2,6 +2,7 @@ export default {
   title: 'Acepta tu invitación',
   description:
     'Haz clic abajo para aceptar la invitación y unirte a tu espacio de trabajo de la beta privada.',
+  signIn: 'Iniciar sesión',
   submit: 'Aceptar invitación',
   submitting: 'Aceptando…',
   accepted: 'Invitación aceptada.',
@@ -20,6 +21,8 @@ export default {
     emailMismatch: 'Inicia sesión con el correo invitado para aceptar esta invitación.',
     notAcceptable: 'Este enlace de invitación ya no es válido o ya fue utilizado.',
     notFound: 'No encontramos esta invitación. Puede haber sido revocada o ya aceptada.',
+    signInAgain:
+      'Tu invitación fue aceptada. Vuelve a iniciar sesión con Keycloak para abrir tu espacio de trabajo.',
     requiresLogin: 'Inicia sesión en tu cuenta para aceptar esta invitación.',
     rateLimited: 'Demasiados intentos. Espera un momento antes de volver a intentarlo.',
     missingToken: 'Al enlace de invitación le falta el token. Usa el enlace original del correo.',

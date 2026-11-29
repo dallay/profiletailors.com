@@ -40,6 +40,8 @@ function canonicalErrorKey(): string {
       return 'invitation.errors.replayed'
     case 'INVITATION_EMAIL_MISMATCH':
       return 'invitation.errors.emailMismatch'
+    case 'ONBOARDING_SIGN_IN_AGAIN':
+      return 'invitation.errors.signInAgain'
     case 'INVITATION_REQUIRES_LOGIN':
       return 'invitation.errors.requiresLogin'
     case 'INVITATION_RATE_LIMITED':
@@ -102,7 +104,10 @@ watch(redirecting, (value) => {
         <p class="text-sm text-text-secondary">{{ t('invitation.redirecting') }}</p>
       </output>
       <div v-else-if="store.errorCode" role="alert" class="text-sm text-error">
-        {{ t(canonicalErrorKey()) }}
+        <p>{{ t(canonicalErrorKey()) }}</p>
+        <RouterLink v-if="store.errorCode === 'ONBOARDING_SIGN_IN_AGAIN'" to="/login" class="underline">
+          {{ t('invitation.signIn') }}
+        </RouterLink>
       </div>
       <form
         v-else

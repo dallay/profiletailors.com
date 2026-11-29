@@ -289,14 +289,21 @@ workflow is `POST /api/admin/users/{principalId}/identity-link`, governed by ADR
 
 ### Initial platform-owner bootstrap
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:dd2bf70c37761fd722f535642410949a86fcd5ad45969f29789a8fe8ac2d2b4b -->
+
 | Endpoint | Purpose | Exposure |
 |---|---|---|
 | `GET /api/bootstrap/requirements` | Return only the current Terms version | Public |
-| `POST /api/bootstrap/complete` | Set the invited recipient's password and record current `PLATFORM` Terms acceptance | Public, token-gated |
+| `POST /api/bootstrap/complete` | Claim the invitation with a verified Keycloak identity and record current `PLATFORM` Terms acceptance | Requires a pending `pt-admin` session and a valid invitation token |
 
 Invitation issuance is available only through the explicit `platform-admin-bootstrap` container
-command. No public issuance, invitation-status, or readiness endpoint exists. Email verification
-continues through `POST /api/auth/verify-email`.
+command. The recipient verifies their identity through Keycloak. The claim commits the principal,
+identity link, consent, owner role, and audit record in one transaction. The BFF then promotes the
+session. If promotion fails, the recipient can sign in again to access the admin dashboard.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ### What it proves
 

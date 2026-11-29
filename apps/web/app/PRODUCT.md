@@ -52,10 +52,19 @@ Not a generic social media dashboard. Profile Tailors is a workspace for deliber
 - Auth flows: Keycloak-backed human login and logout through the dashboard BFF; LinkedIn and Threads
   callbacks remain separate integration flows. Local password registration, recovery, verification,
   and refresh behavior apply only before human-authentication cutover
-- Invitation acceptance: an operator must provision the local principal and approved OIDC identity
-  link before Keycloak access. The invitee then signs in through the BFF and accepts the workspace
-  invitation. Invitation data and OIDC claims do not create or link accounts, and email equality
-  does not link principals
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:8a646dd5b7444e5a2365a29cdb2ec71f6890e5a84a48d41360a6a0d25bd631b1 -->
+
+- Invitation acceptance: an invitee signs in with Keycloak (`pt-app`) using a verified email
+  matching the one-time invitation token. When claiming `/api/invitations/accept` with a valid
+  pending onboarding session, the backend atomically creates the local principal (if new),
+  approves the `external_identity_links` entry, and activates workspace membership. The BFF
+  promotes the onboarding session after the claim commits. Normal OIDC logins without a valid
+  one-time token never create or link
+  accounts, and email equality alone never links principals
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 **Constraints:**
 

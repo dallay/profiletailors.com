@@ -4,8 +4,10 @@ import com.profiletailors.common.domain.authentication.CredentialType
 import com.profiletailors.common.domain.context.PrincipalContext
 import com.profiletailors.common.domain.context.PrincipalType
 import com.profiletailors.smp.identity.application.ExternalIdentityResolutionService
+import com.profiletailors.smp.identity.application.PendingOnboardingIdentity
 import com.profiletailors.smp.identity.application.ValidatedExternalIdentity
 import com.profiletailors.smp.identity.domain.AuthenticatedPrincipal
+import com.profiletailors.smp.identity.infrastructure.security.UnlinkedOidcIdentityException
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException
 import org.springframework.security.oauth2.core.OAuth2Error
 import org.springframework.security.oauth2.core.oidc.OidcIdToken
@@ -19,6 +21,41 @@ class OidcAuthenticatedPrincipalResolver(
         val idToken = oidcUser.idToken
         val identity = validatedIdentity(registrationId, idToken)
         val resolved = externalIdentityResolutionService.resolve(identity) ?: return null
+        val facts = resolved.principal
+        return AuthenticatedPrincipal(
+            context = PrincipalContext(
+                principalId = facts.principalId,
+                principalType = PrincipalType.USER,
+                subject = identity.subject,
+                provider = identity.issuer,
+                displayIdentity = facts.displayIdentity ?: facts.username ?: facts.email ?: identity.subject,
+                authenticationMethod = AUTHENTICATION_METHOD,
+            ),
+            credentialType = CredentialType.JWT,
+            emailStatus = facts.emailStatus,
+        )
+    }
+
+    suspend fun resolveOrThrowUnlinked(registrationId: String, oidcUser: OidcUser): AuthenticatedPrincipal {
+        val identity = validatedIdentity(registrationId, oidcUser.idToken)
+        val resolved = externalIdentityResolutionService.resolve(identity)
+        if (resolved == null) {
+            val email = identity.email?.trim()?.lowercase()
+            if (identity.emailVerified && !email.isNullOrBlank()) {
+                throw UnlinkedOidcIdentityException(
+                    registrationId = registrationId,
+                    identity = PendingOnboardingIdentity(
+                        registrationId = registrationId,
+                        issuer = identity.issuer,
+                        subject = identity.subject,
+                        email = email,
+                        emailVerified = true,
+                    ),
+                    oidcUser = oidcUser,
+                )
+            }
+            throw OAuth2AuthenticationException(OAuth2Error(LOCAL_PRINCIPAL_NOT_ELIGIBLE))
+        }
         val facts = resolved.principal
         return AuthenticatedPrincipal(
             context = PrincipalContext(
@@ -74,5 +111,6 @@ class OidcAuthenticatedPrincipalResolver(
         const val EMAIL = "email"
         const val EMAIL_VERIFIED = "email_verified"
         const val INVALID_OIDC_IDENTITY = "invalid_oidc_identity"
+        const val LOCAL_PRINCIPAL_NOT_ELIGIBLE = "local_principal_not_eligible"
     }
 }

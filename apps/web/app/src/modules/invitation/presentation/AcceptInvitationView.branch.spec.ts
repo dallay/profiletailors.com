@@ -173,6 +173,23 @@ describe('AcceptInvitationView branch coverage', () => {
     expect(startBffLogin).toHaveBeenCalledWith('/invitations/accept?token=raw-token')
   })
 
+  it('offers regular sign-in when the invitation committed without a BFF session', async () => {
+    accept.mockImplementation(async () => {
+      state.errorCode = 'ONBOARDING_SIGN_IN_AGAIN'
+      return { errorCode: state.errorCode }
+    })
+    const wrapper = mount(AcceptInvitationView, {
+      props: { token: 'raw-token' },
+      global: { stubs: { RouterLink: true, RouterView: true } },
+    })
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(wrapper.get('[role="alert"]').text()).toContain('invitation.errors.signInAgain')
+    expect(wrapper.get('router-link-stub').attributes('to')).toBe('/login')
+    expect(startBffLogin).not.toHaveBeenCalled()
+  })
+
   it('shows rateLimited canonical copy', async () => {
     accept.mockImplementation(async () => {
       state.errorCode = 'INVITATION_RATE_LIMITED'

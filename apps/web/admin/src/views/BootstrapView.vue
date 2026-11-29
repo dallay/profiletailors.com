@@ -1,27 +1,44 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ApiRequestError, apiFetch, ensureApiSuccess } from '@/lib/api'
+import { ApiRequestError, apiFetch, ensureApiSuccess, resolveApiUrl } from '@/lib/api'
+
+const BOOTSTRAP_TOKEN_STORAGE_KEY = 'pt.admin.bootstrap.token'
 
 const { t } = useI18n()
-const invitationToken = consumeInvitationToken()
+const { token: invitationToken, storageFailed } = consumeInvitationToken()
+const storageReadFailed = storageFailed && !invitationToken
 const currentTermsVersion = ref<string | null>(null)
-const password = ref('')
+const verifiedEmail = ref<string | null>(null)
 const acceptedTerms = ref(false)
-const loading = ref(true)
+const loading = ref(!storageReadFailed)
 const pending = ref(false)
 const completed = ref(false)
 const error = ref<string | null>(null)
 const errorAlert = ref<HTMLElement | null>(null)
 
-onMounted(loadRequirements)
+if (!storageReadFailed) {
+  onMounted(loadRequirements)
+}
 
 async function loadRequirements(): Promise<void> {
   try {
-    const response = await ensureApiSuccess(await apiFetch('/api/bootstrap/requirements'))
-    const payload: unknown = await response.json()
-    if (!isBootstrapRequirements(payload)) throw new Error('Invalid bootstrap requirements response')
-    currentTermsVersion.value = payload.currentTermsVersion
+    const [requirementsResponse, onboardingResponse] = await Promise.all([
+      apiFetch('/api/bootstrap/requirements'),
+      apiFetch('/api/auth/onboarding-session?client=pt-admin'),
+    ])
+    const requirementsPayload: unknown = await ensureApiSuccess(requirementsResponse).then((r) => r.json())
+    if (!isBootstrapRequirements(requirementsPayload)) {
+      throw new Error('Invalid bootstrap requirements response')
+    }
+    currentTermsVersion.value = requirementsPayload.currentTermsVersion
+
+    if (onboardingResponse.ok) {
+      const onboardingPayload: unknown = await onboardingResponse.json()
+      if (isOnboardingSession(onboardingPayload) && onboardingPayload.active && onboardingPayload.email) {
+        verifiedEmail.value = onboardingPayload.email
+      }
+    }
   } catch {
     error.value = 'requirementsUnavailable'
   } finally {
@@ -29,14 +46,26 @@ async function loadRequirements(): Promise<void> {
   }
 }
 
+async function startKeycloakBootstrap(): Promise<void> {
+  const claimCompleted = error.value === 'signInAgain'
+  if (storageFailed && !claimCompleted) {
+    error.value = 'tokenStorageUnavailable'
+    await nextTick()
+    errorAlert.value?.focus()
+    return
+  }
+  const returnTo = claimCompleted ? '/' : '/bootstrap'
+  window.location.assign(`${resolveApiUrl('/oauth2/authorization/pt-admin')}?returnTo=${encodeURIComponent(returnTo)}`)
+}
+
 async function submit(): Promise<void> {
   if (
     pending.value ||
     loading.value ||
     !invitationToken ||
+    !verifiedEmail.value ||
     !currentTermsVersion.value ||
-    !acceptedTerms.value ||
-    password.value.length < 12
+    !acceptedTerms.value
   ) {
     return
   }
@@ -44,29 +73,40 @@ async function submit(): Promise<void> {
   pending.value = true
   error.value = null
   try {
+    const csrfResponse = await ensureApiSuccess(await apiFetch('/api/auth/csrf'))
+    const csrfPayload: unknown = await csrfResponse.json()
+    const csrfToken = isCsrfResponse(csrfPayload) ? csrfPayload.token : ''
     await ensureApiSuccess(
       await apiFetch('/api/bootstrap/complete', {
         method: 'POST',
+        headers: csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {},
         body: JSON.stringify({
           invitationToken,
-          password: password.value,
           acceptedTermsVersion: currentTermsVersion.value,
         }),
       }),
     )
+    clearStoredInvitationToken()
     completed.value = true
   } catch (requestError) {
-    error.value = requestError instanceof ApiRequestError && requestError.code === 'BOOTSTRAP_UNAVAILABLE'
-      ? 'unavailable'
-      : 'genericError'
+    if (requestError instanceof ApiRequestError && requestError.status === 401) {
+      verifiedEmail.value = null
+      error.value = requestError.code === 'ONBOARDING_SIGN_IN_AGAIN' ? 'signInAgain' : 'genericError'
+    } else {
+      error.value =
+        requestError instanceof ApiRequestError && requestError.code === 'BOOTSTRAP_UNAVAILABLE'
+          ? 'unavailable'
+          : 'genericError'
+    }
+    await nextTick()
     errorAlert.value?.focus()
   } finally {
     pending.value = false
   }
 }
 
-function consumeInvitationToken(): string | null {
-  const token = window.location.hash.slice(1)
+function consumeInvitationToken(): { token: string | null; storageFailed: boolean } {
+  const fragmentToken = window.location.hash.slice(1)
   if (window.location.hash) {
     window.history.replaceState(
       window.history.state,
@@ -74,12 +114,50 @@ function consumeInvitationToken(): string | null {
       `${window.location.pathname}${window.location.search}`,
     )
   }
-  return token || null
+  if (fragmentToken) {
+    try {
+      window.sessionStorage.setItem(BOOTSTRAP_TOKEN_STORAGE_KEY, fragmentToken)
+    } catch {
+      return { token: fragmentToken, storageFailed: true }
+    }
+    return { token: fragmentToken, storageFailed: false }
+  }
+  try {
+    return { token: window.sessionStorage.getItem(BOOTSTRAP_TOKEN_STORAGE_KEY) || null, storageFailed: false }
+  } catch {
+    return { token: null, storageFailed: true }
+  }
+}
+
+function clearStoredInvitationToken(): void {
+  try {
+    window.sessionStorage.removeItem(BOOTSTRAP_TOKEN_STORAGE_KEY)
+  } catch {
+  }
 }
 
 function isBootstrapRequirements(value: unknown): value is { currentTermsVersion: string } {
-  return typeof value === 'object' && value !== null &&
-    'currentTermsVersion' in value && typeof value.currentTermsVersion === 'string'
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'currentTermsVersion' in value &&
+    typeof value.currentTermsVersion === 'string'
+  )
+}
+
+function isOnboardingSession(value: unknown): value is { active: boolean; email: string | null } {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'active' in value &&
+    typeof value.active === 'boolean' &&
+    'email' in value &&
+    (value.email === null || typeof value.email === 'string')
+  )
+}
+
+function isCsrfResponse(value: unknown): value is { token: string } {
+  return typeof value === 'object' && value !== null && 'token' in value && typeof value.token === 'string'
 }
 </script>
 
@@ -96,35 +174,53 @@ function isBootstrapRequirements(value: unknown): value is { currentTermsVersion
         {{ t('bootstrap.loading') }}
       </output>
 
-      <output v-else-if="completed" data-testid="bootstrap-complete" class="block rounded-2xl border border-border-visible px-4 py-3 text-sm text-text-body">
-        {{ t('bootstrap.emailVerification') }}
-      </output>
+      <div v-else-if="completed" data-testid="bootstrap-complete" class="space-y-4">
+        <output class="block rounded-2xl border border-border-visible px-4 py-3 text-sm text-text-body">
+          {{ t('bootstrap.completed') }}
+        </output>
+        <a
+          href="/"
+          class="flex min-h-11 w-full items-center justify-center rounded-2xl bg-text-display px-4 font-semibold text-bg-primary"
+        >
+          {{ t('bootstrap.openDashboard') }}
+        </a>
+      </div>
+
+      <p v-else-if="storageReadFailed" role="alert" data-testid="bootstrap-error" class="mb-5 rounded-2xl border border-error/30 bg-error/10 px-4 py-3 text-sm text-error">
+        {{ t('bootstrap.tokenStorageUnavailable') }}
+      </p>
 
       <template v-else>
+        <p v-if="error && error !== 'requirementsUnavailable'" ref="errorAlert" role="alert" tabindex="-1" data-testid="bootstrap-error" class="mb-5 rounded-2xl border border-error/30 bg-error/10 px-4 py-3 text-sm text-error">
+          {{ t(`bootstrap.${error}`) }}
+        </p>
+
         <p v-if="error === 'requirementsUnavailable'" role="alert" data-testid="bootstrap-requirements-error" class="mb-5 text-sm text-error">
           {{ t(`bootstrap.${error}`) }}
         </p>
 
+        <div v-else-if="!verifiedEmail" class="space-y-5" data-testid="bootstrap-keycloak-step">
+          <p class="rounded-2xl border border-border-visible px-4 py-3 text-sm text-text-secondary">
+            {{ t('bootstrap.signInPrompt') }}
+          </p>
+          <button
+            type="button"
+            data-testid="bootstrap-keycloak-login"
+            class="min-h-11 w-full rounded-2xl bg-text-display px-4 font-semibold text-bg-primary"
+            @click="startKeycloakBootstrap"
+          >
+            {{ t('bootstrap.signInAction') }}
+          </button>
+        </div>
+
         <form v-else class="space-y-5" name="platform-bootstrap" data-testid="bootstrap-form" :aria-busy="pending" @submit.prevent="submit">
+          <p class="rounded-2xl border border-border-visible px-4 py-3 text-sm text-text-body" data-testid="bootstrap-verified-email">
+            {{ t('bootstrap.verifiedAccount', { email: verifiedEmail }) }}
+          </p>
+
           <p v-if="currentTermsVersion" class="rounded-2xl border border-border-visible px-4 py-3 text-sm text-text-secondary" data-testid="bootstrap-terms-version">
             {{ t('bootstrap.termsVersion', { version: currentTermsVersion }) }}
           </p>
-
-          <div class="space-y-2">
-            <label for="bootstrap-password" class="text-sm font-medium text-text-display">{{ t('bootstrap.password') }}</label>
-            <input
-              id="bootstrap-password"
-              v-model="password"
-              type="password"
-              name="password"
-              autocomplete="new-password"
-              minlength="12"
-              required
-              data-testid="bootstrap-password"
-              class="min-h-11 w-full rounded-2xl border border-border-visible bg-bg-primary px-4 text-text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-display"
-            >
-            <p class="text-xs text-text-secondary">{{ t('bootstrap.passwordHelp') }}</p>
-          </div>
 
           <label class="flex min-h-11 items-start gap-3 text-sm text-text-body">
             <input
@@ -138,13 +234,9 @@ function isBootstrapRequirements(value: unknown): value is { currentTermsVersion
             <span>{{ t('bootstrap.termsAcceptance') }}</span>
           </label>
 
-          <p v-if="error" ref="errorAlert" role="alert" tabindex="-1" data-testid="bootstrap-error" class="rounded-2xl border border-error/30 bg-error/10 px-4 py-3 text-sm text-error">
-            {{ t(`bootstrap.${error}`) }}
-          </p>
-
           <button
             type="submit"
-            :disabled="pending || loading || !acceptedTerms || password.length < 12"
+            :disabled="pending || loading || !acceptedTerms"
             class="min-h-11 w-full rounded-2xl bg-text-display px-4 font-semibold text-bg-primary disabled:opacity-60"
           >
             {{ t(pending ? 'bootstrap.submitting' : 'bootstrap.submit') }}

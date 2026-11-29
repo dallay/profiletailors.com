@@ -91,6 +91,9 @@ class BffSessionConfiguration {
         }
 
     @Bean
+    fun onboardingSessionManager(): PendingOnboardingSessionManager = PendingOnboardingSessionManager()
+
+    @Bean
     fun bffLoginSuccessHandler(
         @Value("\${app.email.public-app-url}") publicAppUrl: String,
         @Value("\${app.security.cors.admin-public-origin:}") adminPublicOrigin: String,
@@ -100,7 +103,9 @@ class BffSessionConfiguration {
     fun bffLoginFailureHandler(
         @Value("\${app.email.public-app-url}") publicAppUrl: String,
         @Value("\${app.security.cors.admin-public-origin:}") adminPublicOrigin: String,
-    ): ServerAuthenticationFailureHandler = BffLoginFailureHandler(publicAppUrl, adminPublicOrigin)
+        pendingOnboardingSessionManager: PendingOnboardingSessionManager,
+    ): ServerAuthenticationFailureHandler =
+        BffLoginFailureHandler(publicAppUrl, adminPublicOrigin, pendingOnboardingSessionManager)
 
     @Bean
     fun bffLoginHandlers(

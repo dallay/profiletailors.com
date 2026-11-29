@@ -107,23 +107,30 @@ const locales = {
   bootstrap: {
     title: ['Set Up Platform Access', 'Configurar acceso a la plataforma'],
     description: [
-      'Create a password and accept the current Terms to finish setting up your platform account.',
-      'Crea una contraseña y acepta los Términos actuales para completar la configuración de tu cuenta de plataforma.',
+      'Sign in with Keycloak and accept the current Terms to link your platform owner account.',
+      'Inicia sesión con Keycloak y acepta los Términos actuales para vincular tu cuenta de propietario de la plataforma.',
     ],
     loading: ['Loading requirements…', 'Cargando requisitos…'],
     requirementsUnavailable: [
       'Bootstrap is unavailable. Try again later.',
       'La configuración inicial no está disponible. Inténtalo más tarde.',
     ],
+    signInPrompt: [
+      'Continue with Keycloak to verify your operator identity before claiming this bootstrap invitation.',
+      'Continúa con Keycloak para verificar tu identidad de operador antes de canjear esta invitación de configuración inicial.',
+    ],
+    signInAction: ['Continue with Keycloak', 'Continuar con Keycloak'],
+    verifiedAccount: [
+      'Verified Keycloak account: {email}',
+      'Cuenta de Keycloak verificada: {email}',
+    ],
     termsVersion: ['Current Terms version: {version}', 'Versión actual de los Términos: {version}'],
     termsAcceptance: [
       'I have reviewed and accept the current Terms of Service.',
       'He revisado y acepto los Términos del Servicio actuales.',
     ],
-    password: ['Create password', 'Crear contraseña'],
-    passwordHelp: ['Use at least 12 characters.', 'Usa al menos 12 caracteres.'],
-    submit: ['Set Password', 'Configurar contraseña'],
-    submitting: ['Setting password…', 'Configurando contraseña…'],
+    submit: ['Complete Platform Setup', 'Completar configuración'],
+    submitting: ['Completing setup…', 'Completando configuración…'],
     unavailable: [
       'Invitation unavailable. Check the link or ask the operator for a new one.',
       'La invitación no está disponible. Revisa el enlace o solicita uno nuevo al operador.',
@@ -132,10 +139,19 @@ const locales = {
       'Unable to complete setup. Try again later.',
       'No se pudo completar la configuración. Inténtalo más tarde.',
     ],
-    emailVerification: [
-      'Check your email for the verification link.',
-      'Revisa tu correo electrónico para encontrar el enlace de verificación.',
+    tokenStorageUnavailable: [
+      'Allow session storage in your browser, then reopen your invitation link before signing in.',
+      'Permite el almacenamiento de sesión en tu navegador y vuelve a abrir el enlace de invitación antes de iniciar sesión.',
     ],
+    signInAgain: [
+      'Setup is complete. Sign in again with Keycloak to open the admin dashboard.',
+      'La configuración está completa. Vuelve a iniciar sesión con Keycloak para abrir el panel de administración.',
+    ],
+    completed: [
+      'Platform owner access is configured and linked to your Keycloak account.',
+      'El acceso de propietario de la plataforma quedó configurado y vinculado a tu cuenta de Keycloak.',
+    ],
+    openDashboard: ['Open Admin Dashboard', 'Abrir panel de administración'],
   },
   dashboard: {
     title: ['Dashboard', 'Panel'],
