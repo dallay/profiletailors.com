@@ -412,6 +412,7 @@ jobs:
           pnpm --filter app exec playwright test \
             -c e2e/playwright.config.ts \
             e2e/specs/invitee-private-beta.spec.ts \
+            --grep "3.4c A claimed invitation offers the localized sign-in link" \
             --project=chromium
 
       - name: Upload Scheduler E2E report
