@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.21](https://github.com/dallay/profiletailors.com/compare/admin@v0.0.20...admin@v0.0.21) (2026-11-30)
+
+
+### Bug Fixes
+
+* **identity:** close onboarding claim review gaps ([#1482](https://github.com/dallay/profiletailors.com/issues/1482)) ([a02de97](https://github.com/dallay/profiletailors.com/commit/a02de97ba38b189c53320aa3222bcd43dbef3696))
+
 ## [0.0.20](https://github.com/dallay/profiletailors.com/compare/admin@v0.0.19...admin@v0.0.20) (2026-11-30)
 
 
