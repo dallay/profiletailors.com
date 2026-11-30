@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.17](https://github.com/dallay/profiletailors.com/compare/smp@v0.5.16...smp@v0.5.17) (2026-11-30)
+
+
+### Features
+
+* **identity:** implement Keycloak claim-by-token onboarding for bootstrap and invitations ([#1477](https://github.com/dallay/profiletailors.com/issues/1477)) ([7dc4083](https://github.com/dallay/profiletailors.com/commit/7dc408300c44acbdebd88b9881359dd371f68d08))
+
+
+### Bug Fixes
+
+* **identity:** close onboarding claim review gaps ([#1482](https://github.com/dallay/profiletailors.com/issues/1482)) ([a02de97](https://github.com/dallay/profiletailors.com/commit/a02de97ba38b189c53320aa3222bcd43dbef3696))
+
 ## [Unreleased]
 
 ### ⚠ BREAKING CHANGES
