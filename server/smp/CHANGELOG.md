@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+### ⚠ BREAKING CHANGES
+
+* **bootstrap:** `POST /api/bootstrap/complete` no longer accepts `password` and now requires a pending `pt-admin` onboarding session. Requests without that session return `401` instead of `202`.
+* **invitation:** Unauthenticated `POST /api/invitations/accept` claims require a pending `pt-app` onboarding session with a verified identity whose email matches the one-use invitation token.
+
+### Features
+
+* **identity:** Add public `GET /api/auth/onboarding-session` to report the current caller's pending OIDC onboarding state without authenticating the caller.
+
 ## [0.5.16](https://github.com/dallay/profiletailors.com/compare/smp@v0.5.15...smp@v0.5.16) (2026-11-29)
 
 

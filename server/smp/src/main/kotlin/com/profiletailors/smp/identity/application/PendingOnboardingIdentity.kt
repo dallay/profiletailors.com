@@ -21,19 +21,4 @@ interface PendingOnboardingSessionPort {
         expectedIdentity: PendingOnboardingIdentity,
         principal: AuthenticatedPrincipal,
     ): Boolean
-
-    companion object {
-        val NOOP: PendingOnboardingSessionPort = object : PendingOnboardingSessionPort {
-            override suspend fun read(
-                sessionAttributes: MutableMap<String, Any>,
-                expectedRegistrationId: String?,
-            ): PendingOnboardingIdentity? = null
-
-            override suspend fun promote(
-                rotateSession: suspend () -> MutableMap<String, Any>,
-                expectedIdentity: PendingOnboardingIdentity,
-                principal: AuthenticatedPrincipal,
-            ): Boolean = false
-        }
-    }
 }

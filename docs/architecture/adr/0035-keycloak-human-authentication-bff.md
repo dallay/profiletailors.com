@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-09
-- Last revised: 2026-11-09
+- Last revised: 2026-11-29
 - Decision owners: Principal Architect
 - Scope: `server/smp` identity/security, `apps/web/app`, `apps/web/admin`, Keycloak operations
 - Supersedes: [ADR-0009](./0009-jwt-and-httponly-cookie-authentication.md)
@@ -11,6 +11,7 @@
   - OpenSpec: [Keycloak human authentication](../../../.agents/sdd/changes/keycloak-human-authentication/proposal.md), [Human authentication contract](../../../.agents/sdd/changes/keycloak-human-authentication/specs/human-authentication/spec.md), [Technical design](../../../.agents/sdd/changes/keycloak-human-authentication/design.md)
   - C4: [Container model](../c4/02-container.md), [Component model](../c4/03-component.md)
   - Issues/PRs: None
+  - ADRs: [ADR-0039](./0039-keycloak-claim-by-token-onboarding.md)
 
 ## Context
 

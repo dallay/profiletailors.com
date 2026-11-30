@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### ⚠ BREAKING CHANGES
+
+* **bootstrap:** `POST /api/bootstrap/complete` no longer accepts `password` and now requires a pending `pt-admin` onboarding session. Requests without that session return `401` instead of `202`.
+
 ## [0.0.19](https://github.com/dallay/profiletailors.com/compare/admin@v0.0.18...admin@v0.0.19) (2026-11-29)
 
 

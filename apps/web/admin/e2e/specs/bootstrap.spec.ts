@@ -1,37 +1,72 @@
 import { expect, test } from '../fixtures/base-test'
 
 test.describe('platform bootstrap recipient flow', () => {
-  test('clears the fragment before requests and submits current Terms acceptance without age confirmation', async ({
+  test('claims the invitation with verified Keycloak identity and current Terms acceptance', async ({
     page,
   }) => {
     let submittedBody: unknown
-    let fragmentAtSubmit: string | null = null
+    let submittedCsrf: string | undefined
+    let onboardingClient: string | null = null
+    let loginReturnTo: string | null = null
+    let onboardingActive = false
 
     await page.route('**/api/bootstrap/requirements', (route) =>
       route.fulfill({ json: { currentTermsVersion: 'terms-v1.0.0' } }),
     )
+    await page.route('**/api/auth/onboarding-session*', async (route) => {
+      onboardingClient = new URL(route.request().url()).searchParams.get('client')
+      await route.fulfill({
+        json: {
+          active: onboardingActive,
+          registrationId: onboardingActive ? 'pt-admin' : null,
+          email: onboardingActive ? 'owner@profiletailors.com' : null,
+        },
+      })
+    })
+    await page.route('**/oauth2/authorization/pt-admin**', async (route) => {
+      loginReturnTo = new URL(route.request().url()).searchParams.get('returnTo')
+      onboardingActive = true
+      await route.fulfill({
+        status: 302,
+        headers: { location: new URL('/bootstrap', page.url()).toString() },
+      })
+    })
+    await page.route('**/api/auth/csrf', (route) =>
+      route.fulfill({ json: { token: 'e2e-csrf-token' } }),
+    )
     await page.route('**/api/bootstrap/complete', async (route) => {
       submittedBody = route.request().postDataJSON()
-      fragmentAtSubmit = new URL(page.url()).hash
+      submittedCsrf = route.request().headers()['x-csrf-token']
       await route.fulfill({ status: 202 })
     })
 
     await page.goto('/bootstrap#one-use-token')
 
-    await expect(page.getByTestId('bootstrap-terms-version')).toContainText('terms-v1.0.0')
+    await expect(page.getByTestId('bootstrap-keycloak-login')).toBeVisible()
     await expect(page).not.toHaveURL(/#one-use-token/)
-    await expect(page.getByRole('button', { name: 'Set Password' })).toBeDisabled()
-    await page.getByLabel('Create password').fill('a-strong-password')
-    await page.getByLabel('I have reviewed and accept the current Terms of Service.').check()
-    await page.getByRole('button', { name: 'Set Password' }).click()
+    await page.getByRole('button', { name: 'Continue with Keycloak' }).click()
 
-    await expect(page.getByTestId('bootstrap-complete')).toContainText('Check your email')
-    expect(fragmentAtSubmit).toBe('')
+    await expect(page.getByTestId('bootstrap-verified-email')).toContainText(
+      'owner@profiletailors.com',
+    )
+    await expect(page.getByTestId('bootstrap-terms-version')).toContainText('terms-v1.0.0')
+    await page.getByLabel('I have reviewed and accept the current Terms of Service.').check()
+    await page.getByRole('button', { name: 'Complete Platform Setup' }).click()
+
+    await expect(page.getByTestId('bootstrap-complete')).toContainText(
+      'Platform owner access is configured',
+    )
+    await expect(page.getByRole('link', { name: 'Open Admin Dashboard' })).toHaveAttribute(
+      'href',
+      '/',
+    )
+    expect(onboardingClient).toBe('pt-admin')
+    expect(loginReturnTo).toBe('/bootstrap')
+    expect(new URL(page.url()).hash).toBe('')
+    expect(submittedCsrf).toBe('e2e-csrf-token')
     expect(submittedBody).toEqual({
       invitationToken: 'one-use-token',
-      password: 'a-strong-password',
       acceptedTermsVersion: 'terms-v1.0.0',
     })
-    await expect(page.getByTestId('bootstrap-age-confirmation')).toHaveCount(0)
   })
 })

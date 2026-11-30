@@ -26,7 +26,10 @@ class PlatformBootstrapControllerTest {
         true,
     )
     private val principal: AuthenticatedPrincipal = mockk()
-    private val controller = PlatformBootstrapController(mediator, pendingSession)
+    private val controller = PlatformBootstrapController(
+        mediator = mediator,
+        pendingOnboardingSessionPort = pendingSession,
+    )
     private val client = WebTestClient.bindToController(controller)
         .controllerAdvice(AdminProblemDetailsHandler())
         .build()

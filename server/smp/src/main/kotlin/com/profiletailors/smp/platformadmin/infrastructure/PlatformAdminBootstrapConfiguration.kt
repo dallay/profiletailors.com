@@ -7,13 +7,10 @@ import com.profiletailors.smp.credentials.application.RefreshSessionLifecycleSer
 import com.profiletailors.smp.governance.application.AdminTakedownCommandPort
 import com.profiletailors.smp.governance.application.AdminTakedownQueryPort
 import com.profiletailors.smp.identity.application.AccountStateGateway
-import com.profiletailors.smp.identity.application.ExternalIdentityLinkGateway
-import com.profiletailors.smp.identity.application.IdentityRegistrationGateway
 import com.profiletailors.smp.identity.application.PrincipalIdentityLookup
 import com.profiletailors.smp.identity.application.PrincipalLifecycle
 import com.profiletailors.smp.identity.application.RegistrationModeGateway
 import com.profiletailors.smp.platformadmin.application.AcceptInvitationHandler
-import com.profiletailors.smp.platformadmin.application.AcceptOidcInvitationHandler
 import com.profiletailors.smp.platformadmin.application.ConfigurationIdempotencyCodec
 import com.profiletailors.smp.platformadmin.application.ConfigurationIdempotencyService
 import com.profiletailors.smp.platformadmin.application.ConfigurationIdempotencyStore
@@ -132,23 +129,6 @@ class PlatformAdminBootstrapConfiguration {
         eventPublisher: EventPublisher<DomainEvent>,
     ): AcceptInvitationHandler = AcceptInvitationHandler(
         coordinator = coordinator,
-        transactionRunner = transactionRunner,
-        eventPublisher = eventPublisher,
-    )
-
-    @Bean
-    fun acceptOidcInvitationHandler(
-        coordinator: InvitationActivationCoordinator,
-        identityRegistrationGateway: IdentityRegistrationGateway,
-        externalIdentityLinkGateway: ExternalIdentityLinkGateway,
-        principalIdentityLookup: PrincipalIdentityLookup,
-        transactionRunner: AtomicTransactionRunner,
-        eventPublisher: EventPublisher<DomainEvent>,
-    ): AcceptOidcInvitationHandler = AcceptOidcInvitationHandler(
-        coordinator = coordinator,
-        identityRegistrationGateway = identityRegistrationGateway,
-        externalIdentityLinkGateway = externalIdentityLinkGateway,
-        principalIdentityLookup = principalIdentityLookup,
         transactionRunner = transactionRunner,
         eventPublisher = eventPublisher,
     )

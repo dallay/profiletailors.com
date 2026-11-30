@@ -84,3 +84,7 @@ and opaque keys retain their own formats. There is no permanent prefixed-ID comp
 This contract follows [ADR-0029](../../../docs/architecture/adr/0029-use-raw-uuid-identifiers.md).
 Local implementation does not certify production data conversion. Production deployment requires
 operator-reviewed migration and production validation.
+
+## Architecture References
+
+- [ADR-0039: Keycloak claim-by-token onboarding](../../../docs/architecture/adr/0039-keycloak-claim-by-token-onboarding.md)

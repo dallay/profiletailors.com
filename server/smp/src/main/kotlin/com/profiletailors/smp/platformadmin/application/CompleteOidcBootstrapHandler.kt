@@ -54,7 +54,7 @@ internal class CompleteOidcBootstrapHandler(
     private val clock: Clock,
 ) : CommandWithResultHandler<CompleteOidcBootstrapCommand, AuthenticatedPrincipal> {
     override suspend fun handle(command: CompleteOidcBootstrapCommand): AuthenticatedPrincipal {
-        require(command.invitationToken.isNotBlank())
+        if (command.invitationToken.isBlank()) throw BootstrapUnavailableException()
         val currentTermsVersion = currentTermsVersionProvider.currentTermsVersion()
         if (command.acceptedTermsVersion != currentTermsVersion) throw StaleBootstrapTermsException()
         if (!command.identity.emailVerified || command.identity.email.isBlank()) {
@@ -84,17 +84,43 @@ internal class CompleteOidcBootstrapHandler(
         }
 
         val principalId = UUID.randomUUID()
-        val username = normalizeUsername(null, invitation.email)
+        val username = createPrincipalAndLink(invitation.email, identity, principalId)
+        claimTermsAndGrantOwnerRole(
+            tokenHash = tokenHash,
+            principalId = principalId,
+            currentTermsVersion = currentTermsVersion,
+            now = now,
+            normalizedEmail = normalizedEmail,
+        )
+        createAuthenticatedPrincipal(principalId, identity, username)
+    }
+
+    private suspend fun createPrincipalAndLink(
+        email: String,
+        identity: PendingOnboardingIdentity,
+        principalId: UUID,
+    ): String {
+        val username = normalizeUsername(null, email)
         identityRegistrationGateway.createUserIdentity(
             principalId = principalId.toString(),
             subject = identity.subject,
-            email = invitation.email,
+            email = email,
             username = username,
             provider = identity.issuer,
             displayIdentity = username,
             emailStatus = EmailStatus.VERIFIED,
         )
         externalIdentityLinkGateway.create(identity.issuer, identity.subject, principalId.toString())
+        return username
+    }
+
+    private suspend fun claimTermsAndGrantOwnerRole(
+        tokenHash: String,
+        principalId: UUID,
+        currentTermsVersion: String,
+        now: Instant,
+        normalizedEmail: String,
+    ) {
         if (!invitationRepository.claim(tokenHash, principalId, now)) throw BootstrapUnavailableException()
         recordBootstrapTermsConsentHandler.handle(
             RecordBootstrapTermsConsentCommand(
@@ -116,20 +142,24 @@ internal class CompleteOidcBootstrapHandler(
         if (!invitationRepository.complete(principalId, now)) throw BootstrapUnavailableException()
 
         recordOwnerGrant(principalId, normalizedEmail, now)
-
-        AuthenticatedPrincipal(
-            context = PrincipalContext(
-                principalId = principalId.toString(),
-                principalType = PrincipalType.USER,
-                subject = identity.subject,
-                provider = identity.issuer,
-                displayIdentity = username,
-                authenticationMethod = AUTHENTICATION_METHOD,
-            ),
-            credentialType = CredentialType.JWT,
-            emailStatus = EmailStatus.VERIFIED,
-        )
     }
+
+    private fun createAuthenticatedPrincipal(
+        principalId: UUID,
+        identity: PendingOnboardingIdentity,
+        username: String,
+    ): AuthenticatedPrincipal = AuthenticatedPrincipal(
+        context = PrincipalContext(
+            principalId = principalId.toString(),
+            principalType = PrincipalType.USER,
+            subject = identity.subject,
+            provider = identity.issuer,
+            displayIdentity = username,
+            authenticationMethod = AUTHENTICATION_METHOD,
+        ),
+        credentialType = CredentialType.JWT,
+        emailStatus = EmailStatus.VERIFIED,
+    )
 
     private suspend fun recordOwnerGrant(principalId: UUID, normalizedEmail: String, occurredAt: Instant) {
         auditPublisher.publish(

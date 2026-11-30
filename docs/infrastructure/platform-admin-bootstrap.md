@@ -78,4 +78,5 @@ If the claim commits but the session does not start, sign in again to open the d
 - [ADR-0031: Explicit platform consent scope](../architecture/adr/0031-explicit-platform-consent-scope.md)
 - [ADR-0032: Bootstrap system actor provenance](../architecture/adr/0032-bootstrap-system-actor-provenance.md)
 - [ADR-0033: Atomic bootstrap owner grant](../architecture/adr/0033-atomic-bootstrap-owner-grant.md)
+- [ADR-0039: Keycloak claim-by-token onboarding](../architecture/adr/0039-keycloak-claim-by-token-onboarding.md)
 - [Initial platform admin bootstrap change](../../.agents/sdd/changes/initial-platform-admin-bootstrap/proposal.md)
