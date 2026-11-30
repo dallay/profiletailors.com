@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.20](https://github.com/dallay/profiletailors.com/compare/admin@v0.0.19...admin@v0.0.20) (2026-11-30)
+
+
+### Features
+
+* **identity:** implement Keycloak claim-by-token onboarding for bootstrap and invitations ([#1477](https://github.com/dallay/profiletailors.com/issues/1477)) ([7dc4083](https://github.com/dallay/profiletailors.com/commit/7dc408300c44acbdebd88b9881359dd371f68d08))
+
 ## [0.0.19](https://github.com/dallay/profiletailors.com/compare/admin@v0.0.18...admin@v0.0.19) (2026-11-29)
 
 
