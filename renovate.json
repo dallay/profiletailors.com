@@ -10,7 +10,7 @@
   ],
   "labels": ["dependencies"],
   "dependencyDashboard": {
-    "labels": ["type:dependency", "dependencies"]
+    "labels": ["type:dependency", "dependencies", "dependency-dashboard"]
   },
   "osvVulnerabilityAlerts": true,
   "rangeStrategy": "bump",
