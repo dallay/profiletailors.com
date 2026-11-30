@@ -1,7 +1,7 @@
 package com.profiletailors.smp.identity.infrastructure.http
 
 import com.profiletailors.smp.identity.application.PendingOnboardingIdentity
-import com.profiletailors.smp.identity.infrastructure.security.PendingOnboardingSessionManager
+import com.profiletailors.smp.identity.application.PendingOnboardingSessionPort
 import com.profiletailors.smp.platform.infrastructure.http.WebFluxConfiguration
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -10,13 +10,12 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType
 import org.springframework.test.web.reactive.server.WebTestClient
-import org.springframework.web.server.ServerWebExchange
 import java.net.URI
 
 class BffOnboardingSessionControllerTest {
-    private val pendingOnboardingSessionManager = mockk<PendingOnboardingSessionManager>()
+    private val pendingOnboardingSessionPort = mockk<PendingOnboardingSessionPort>()
     private val client = WebTestClient
-        .bindToController(BffOnboardingSessionController(pendingOnboardingSessionManager))
+        .bindToController(BffOnboardingSessionController(pendingOnboardingSessionPort))
         .apiVersioning {
             it.useVersionResolver(WebFluxConfiguration.MediaTypeVersionResolver())
             WebFluxConfiguration().configureApiVersioning(it)
@@ -32,8 +31,8 @@ class BffOnboardingSessionControllerTest {
 
     @Test
     fun `onboarding session resolves with the version header or the default`() = runTest {
-        coEvery { pendingOnboardingSessionManager.read(any<ServerWebExchange>(), null) } returns null
-        coEvery { pendingOnboardingSessionManager.read(any<ServerWebExchange>(), "pt-admin") } returns null
+        coEvery { pendingOnboardingSessionPort.read(any(), null) } returns null
+        coEvery { pendingOnboardingSessionPort.read(any(), "pt-admin") } returns null
 
         client.get().uri("/api/auth/onboarding-session")
             .exchange()
@@ -49,7 +48,7 @@ class BffOnboardingSessionControllerTest {
 
     @Test
     fun `returns active session for a trimmed matching client`() = runTest {
-        coEvery { pendingOnboardingSessionManager.read(any<ServerWebExchange>(), "pt-app") } returns identity
+        coEvery { pendingOnboardingSessionPort.read(any(), "pt-app") } returns identity
 
         client.get()
             .uri(URI.create("/api/auth/onboarding-session?client=%20pt-app%20"))
@@ -60,12 +59,12 @@ class BffOnboardingSessionControllerTest {
             .jsonPath("$.registrationId").isEqualTo("pt-app")
             .jsonPath("$.email").isEqualTo("member@example.test")
 
-        coVerify(exactly = 1) { pendingOnboardingSessionManager.read(any<ServerWebExchange>(), "pt-app") }
+        coVerify(exactly = 1) { pendingOnboardingSessionPort.read(any(), "pt-app") }
     }
 
     @Test
     fun `normalizes a blank client to no client filter`() = runTest {
-        coEvery { pendingOnboardingSessionManager.read(any<ServerWebExchange>(), null) } returns identity
+        coEvery { pendingOnboardingSessionPort.read(any(), null) } returns identity
 
         client.get()
             .uri(URI.create("/api/auth/onboarding-session?client=%20%20"))
@@ -74,12 +73,12 @@ class BffOnboardingSessionControllerTest {
             .expectBody()
             .jsonPath("$.active").isEqualTo(true)
 
-        coVerify(exactly = 1) { pendingOnboardingSessionManager.read(any<ServerWebExchange>(), null) }
+        coVerify(exactly = 1) { pendingOnboardingSessionPort.read(any(), null) }
     }
 
     @Test
     fun `returns inactive when no pending onboarding session exists`() = runTest {
-        coEvery { pendingOnboardingSessionManager.read(any<ServerWebExchange>(), null) } returns null
+        coEvery { pendingOnboardingSessionPort.read(any(), null) } returns null
 
         client.get()
             .uri("/api/auth/onboarding-session")
@@ -88,6 +87,6 @@ class BffOnboardingSessionControllerTest {
             .expectBody()
             .jsonPath("$.active").isEqualTo(false)
 
-        coVerify(exactly = 1) { pendingOnboardingSessionManager.read(any<ServerWebExchange>(), null) }
+        coVerify(exactly = 1) { pendingOnboardingSessionPort.read(any(), null) }
     }
 }

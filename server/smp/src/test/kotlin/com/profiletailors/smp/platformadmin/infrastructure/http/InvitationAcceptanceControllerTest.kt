@@ -326,6 +326,7 @@ class InvitationAcceptanceControllerTest {
             principalContextProvider = principalContextProvider,
             acceptAttemptRateLimit = rateLimit,
             clock = Clock.fixed(Instant.parse("2026-09-17T10:00:00Z"), ZoneOffset.UTC),
+            pendingOnboardingSessionPort = mockk(relaxed = true),
         )
         val exchange = MockServerWebExchange.from(
             MockServerHttpRequest.post("/api/invitations/accept").build(),
@@ -353,6 +354,7 @@ class InvitationAcceptanceControllerTest {
             principalContextProvider = principalContextProvider,
             acceptAttemptRateLimit = rateLimit,
             clock = Clock.fixed(Instant.parse("2026-09-17T10:00:00Z"), ZoneOffset.UTC),
+            pendingOnboardingSessionPort = mockk(relaxed = true),
         )
         val exchange = MockServerWebExchange.from(
             MockServerHttpRequest.post("/api/invitations/accept")
@@ -468,7 +470,7 @@ class InvitationAcceptanceControllerTest {
     private fun webClient(
         rateLimit: RateLimit = RateLimit { _, _, _ -> true },
         acceptOidcInvitationHandler: AcceptOidcInvitationHandler? = null,
-        pendingOnboardingSessionPort: PendingOnboardingSessionPort = PendingOnboardingSessionPort.NOOP,
+        pendingOnboardingSessionPort: PendingOnboardingSessionPort = mockk(relaxed = true),
     ): WebTestClient = WebTestClient
         .bindToController(
             InvitationAcceptanceController(

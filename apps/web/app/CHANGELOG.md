@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### ⚠ BREAKING CHANGES
+
+* **invitation:** Unauthenticated `POST /api/invitations/accept` claims require a pending `pt-app` onboarding session with a verified identity whose email matches the one-use invitation token.
+
 ## [0.3.21](https://github.com/dallay/profiletailors.com/compare/app@v0.3.20...app@v0.3.21) (2026-11-29)
 
 

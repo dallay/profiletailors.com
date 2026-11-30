@@ -57,12 +57,13 @@ as a historical record and a guide for current and future development.
 | 0030 | [Separate Public WAITLIST Consent from Tenant Workspaces](./0030-separate-public-waitlist-consent-scope.md) | Superseded | 2026-10-26 |
 | 0031 | [Represent Platform Consent as an Explicit ID-Free Scope](./0031-explicit-platform-consent-scope.md) | Accepted | 2026-11-02 |
 | 0032 | [Represent Initial Bootstrap as a System Actor](./0032-bootstrap-system-actor-provenance.md) | Accepted | 2026-11-02 |
-| 0033 | [Complete Bootstrap Role Grant Within Email Verification](./0033-atomic-bootstrap-owner-grant.md) | Accepted | 2026-11-02 |
+| 0033 | [Complete Bootstrap Role Grant Within Email Verification](./0033-atomic-bootstrap-owner-grant.md) | Superseded | 2026-11-02 |
 | 0034 | [Record Bootstrap Terms Through the Governance Application Port](./0034-platform-bootstrap-uses-governance-application-port.md) | Accepted | 2026-11-02 |
 | 0035 | [Delegate Human Authentication to Keycloak Through a Reactive BFF](./0035-keycloak-human-authentication-bff.md) | Accepted | 2026-11-09 |
 | 0036 | [Provision External Identity Links Through Platform Administration](./0036-restricted-external-identity-link-provisioning.md) | Accepted | 2026-11-10 |
 | 0037 | [Isolate Request Context Per Reactive Subscription](./0037-isolate-request-context-per-reactive-subscription.md) | Accepted | 2026-11-10 |
 | 0038 | [Public Static Changelog Feeds and Cross-App In-App Consumption](./0038-public-changelog-feeds-cross-app-consumption.md) | Accepted | 2026-11-27 |
+| 0039 | [Keycloak Claim-by-Token Onboarding](./0039-keycloak-claim-by-token-onboarding.md) | Accepted | 2026-11-29 |
 
 ## Relationship with other docs
 

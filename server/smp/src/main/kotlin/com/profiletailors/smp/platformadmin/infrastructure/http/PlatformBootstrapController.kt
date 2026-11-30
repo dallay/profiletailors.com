@@ -31,7 +31,7 @@ data class CompleteBootstrapRequest(
 @RequestMapping("/api/bootstrap")
 class PlatformBootstrapController(
     private val mediator: Mediator,
-    private val pendingOnboardingSessionPort: PendingOnboardingSessionPort = PendingOnboardingSessionPort.NOOP,
+    private val pendingOnboardingSessionPort: PendingOnboardingSessionPort,
 ) {
     @GetMapping("/requirements")
     @Operation(summary = "Read public bootstrap completion requirements")

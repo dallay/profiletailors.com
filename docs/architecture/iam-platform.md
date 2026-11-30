@@ -14,10 +14,12 @@ themselves (Credentials), **why** the system decided what it did (Governance), a
 concerns wire together (Platform). Each context follows hexagonal architecture with CQRS dispatch.
 
 Human browser authentication is migrating to Keycloak through the Spring Security BFF defined by
-[ADR-0035](adr/0035-keycloak-human-authentication-bff.md). This migration does not change
-Profile Tailors' authority over local principal identity or authorization. The deployed realm,
-OTP behavior, callback routing, session-cookie behavior, and hard cutover remain unverified
-operational gates; local human authentication remains available before cutover.
+[ADR-0035](adr/0035-keycloak-human-authentication-bff.md). One-time onboarding claims use the
+short-lived, non-authenticating pending session defined by
+[ADR-0039](adr/0039-keycloak-claim-by-token-onboarding.md). This migration does not change Profile
+Tailors' authority over local principal identity or authorization. The deployed realm, OTP behavior,
+callback routing, session-cookie behavior, and hard cutover remain unverified operational gates;
+local human authentication remains available before cutover.
 
 ---
 
@@ -280,6 +282,7 @@ full breadth. The proving slice proves end-to-end behavior across all six bounde
 | `POST /api/auth/register`                               | User registration with email verification token                                                                           | ✅ Implemented |
 | `POST /api/auth/verify-email`                           | Email verification token validation after SPA link entry                                                                  | ✅ Implemented |
 | `POST /api/auth/resend-verification`                    | Resend verification email                                                                                                 | ✅ Implemented |
+| `GET /api/auth/onboarding-session`                      | Read the caller's pending OIDC onboarding state without authenticating the caller                                          | ✅ Implemented |
 | API-key replacement                                     | Replace an active API key with cutover (no overlap)                                                                       | ✅ Implemented |
 
 The local human-authentication endpoints above describe the pre-cutover flow. At hard cutover,
@@ -360,6 +363,7 @@ These capabilities are part of the durable platform model but explicitly deferre
 - [Component Diagram](c4/03-component.md) — C4 Level 3 view of bounded contexts
 - [ADR-0035: Keycloak Human Authentication BFF](adr/0035-keycloak-human-authentication-bff.md)
 - [ADR-0036: Restricted External Identity Link Provisioning](adr/0036-restricted-external-identity-link-provisioning.md)
+- [ADR-0039: Keycloak Claim-by-Token Onboarding](adr/0039-keycloak-claim-by-token-onboarding.md)
 - [ADR-0009: JWT & HttpOnly Cookie Authentication](adr/0009-jwt-and-httponly-cookie-authentication.md) (superseded for human authentication)
 - [Login Flow Architecture](login-flow.md)
 - [Architecture Overview](README.md)
@@ -367,4 +371,4 @@ These capabilities are part of the durable platform model but explicitly deferre
 
 ---
 
-Last Updated: 2026-11-16
+Last Updated: 2026-11-29

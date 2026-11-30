@@ -1,11 +1,12 @@
 # ADR-0033: Complete Bootstrap Role Grant Within Email Verification
 
-- Status: Accepted
+- Status: Superseded by ADR-0039
 - Date: 2026-11-02
+- Last revised: 2026-11-29
 - Decision owners: Project owner
 - Scope: `server/smp` identity, platformadmin, and governance consent application contracts
 - Supersedes: None
-- Superseded by: None
+- Superseded by: [ADR-0039](./0039-keycloak-claim-by-token-onboarding.md)
 - Related:
   - [ADR-0002](./0002-adhere-to-hexagonal-architecture.md)
   - [ADR-0023](./0023-platformadmin-governance-application-takedown.md)

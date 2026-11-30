@@ -341,6 +341,35 @@ test.describe('Invitee Private Beta Journey @integration', () => {
     await expect(page.getByRole('alert')).toContainText(/no longer valid/i)
   })
 
+  test('3.4c A claimed invitation offers the localized sign-in link when onboarding needs a new session', async ({
+    page,
+  }) => {
+    await mockInvitationCapabilities(page)
+    let submittedBody: unknown
+    await page.route('**/api/invitations/accept', async (route) => {
+      submittedBody = route.request().postDataJSON()
+      await route.fulfill({
+        status: 401,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({
+          title: 'Invitation accepted',
+          detail: 'Sign in again with Keycloak to open your workspace.',
+          status: 401,
+          code: 'ONBOARDING_SIGN_IN_AGAIN',
+        }),
+      })
+    })
+
+    const token = 'invitee-onboarding-session-e2e'
+    await page.goto(`${APP_URL.dashboard}invitations/accept?token=${token}`)
+    await page.getByRole('button', { name: /accept invitation/i }).click()
+
+    const alert = page.getByRole('alert')
+    await expect(alert).toContainText('Your invitation was accepted. Sign in again with Keycloak')
+    await expect(alert.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login')
+    expect(submittedBody).toEqual({ token })
+  })
+
   test('3.4b Replay error surfaces the canonical already-used copy', async ({ page }) => {
     await page.route('**/api/capabilities/public', async (route) => {
       await route.fulfill({
@@ -443,10 +472,7 @@ test.describe('Invitee Private Beta Journey @integration', () => {
     await page.goto(`${APP_URL.dashboard}invitations/accept?token=${rawToken}`)
     await page.getByRole('button', { name: /accept invitation/i }).click()
 
-    await expect(page).toHaveURL(/\/oauth2\/authorization\/pt-app\?returnTo=/)
-    expect(new URL(page.url()).searchParams.get('returnTo')).toBe(
-      `/invitations/accept?token=${rawToken}`,
-    )
+    await expect(page).toHaveURL(/\/$/)
 
     const html = await page.content()
     expect(html).not.toContain(rawToken)

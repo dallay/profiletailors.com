@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlin.test.assertFailsWith
 
 class CompleteOidcBootstrapHandlerTest {
     private val now = Instant.parse("2026-11-29T12:00:00Z")
@@ -104,6 +105,56 @@ class CompleteOidcBootstrapHandlerTest {
         coVerify(exactly = 1) {
             auditPublisher.publish(match { it.action == AdminAuditAction.BOOTSTRAP_OWNER_GRANTED })
         }
+    }
+
+    @Test
+    fun `rejects a blank invitation token as unavailable`() = runTest {
+        assertFailsWith<BootstrapUnavailableException> {
+            handler.handle(
+                CompleteOidcBootstrapCommand(
+                    invitationToken = "  ",
+                    acceptedTermsVersion = "terms-v1",
+                    identity = ownerIdentity,
+                ),
+            )
+        }
+
+        coVerify(exactly = 0) { externalIdentityLinkGateway.create(any(), any(), any()) }
+        coVerify(exactly = 0) { roleAssignmentRepository.save(any()) }
+    }
+
+    @Test
+    fun `rejects an unverified identity email without linking or granting a role`() = runTest {
+        assertFailsWith<BootstrapUnavailableException> {
+            handler.handle(
+                CompleteOidcBootstrapCommand(
+                    invitationToken = "bootstrap-secret-token",
+                    acceptedTermsVersion = "terms-v1",
+                    identity = ownerIdentity.copy(emailVerified = false),
+                ),
+            )
+        }
+
+        coVerify(exactly = 0) { externalIdentityLinkGateway.create(any(), any(), any()) }
+        coVerify(exactly = 0) { roleAssignmentRepository.save(any()) }
+    }
+
+    @Test
+    fun `rejects bootstrap when a platform owner is already active`() = runTest {
+        coEvery { invitationRepository.hasActiveOwner() } returns true
+
+        assertFailsWith<BootstrapUnavailableException> {
+            handler.handle(
+                CompleteOidcBootstrapCommand(
+                    invitationToken = "bootstrap-secret-token",
+                    acceptedTermsVersion = "terms-v1",
+                    identity = ownerIdentity,
+                ),
+            )
+        }
+
+        coVerify(exactly = 0) { externalIdentityLinkGateway.create(any(), any(), any()) }
+        coVerify(exactly = 0) { roleAssignmentRepository.save(any()) }
     }
 
     @Test

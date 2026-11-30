@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-10
+- Last revised: 2026-11-29
 - Decision owners: Project owner
 - Scope: `server/smp` identity and platform administration
 - Supersedes: None
@@ -13,6 +14,7 @@
   - [Registration contract](../../../.agents/sdd/changes/keycloak-human-authentication/specs/registration/spec.md)
   - [Technical design](../../../.agents/sdd/changes/keycloak-human-authentication/design.md)
   - Issues/PRs: None
+  - ADRs: [ADR-0039](./0039-keycloak-claim-by-token-onboarding.md)
 
 ## Context
 

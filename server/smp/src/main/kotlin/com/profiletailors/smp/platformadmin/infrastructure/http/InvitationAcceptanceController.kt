@@ -30,7 +30,7 @@ class InvitationAcceptanceController(
     private val acceptAttemptRateLimit: RateLimit,
     private val clock: Clock,
     private val acceptOidcInvitationHandler: AcceptOidcInvitationHandler? = null,
-    private val pendingOnboardingSessionPort: PendingOnboardingSessionPort = PendingOnboardingSessionPort.NOOP,
+    private val pendingOnboardingSessionPort: PendingOnboardingSessionPort,
 ) {
     @PostMapping("/accept", consumes = ["application/json"])
     suspend fun accept(

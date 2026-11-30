@@ -19,6 +19,7 @@ import org.springframework.security.oauth2.core.OAuth2AuthenticationException
 import org.springframework.security.oauth2.core.oidc.OidcIdToken
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser
 import java.time.Instant
+import kotlin.test.assertFailsWith
 
 class OidcAuthenticatedPrincipalResolverTest {
     private val issuer = "https://keycloak.ahome.quest/realms/pt"
@@ -68,9 +69,45 @@ class OidcAuthenticatedPrincipalResolverTest {
         )
     }
 
-    private fun resolver(identityLookup: IdentityLookup): OidcAuthenticatedPrincipalResolver =
+    @Test
+    fun `throws onboarding exception for an unlinked verified email normalized to lowercase`() = runTest {
+        val exception = assertFailsWith<UnlinkedOidcIdentityException> {
+            resolver(IdentityLookup(), linked = false).resolveOrThrowUnlinked(
+                "pt-app",
+                oidcUser(email = "  Human@Example.Test  "),
+            )
+        }
+
+        assertEquals("pt-app", exception.registrationId)
+        assertEquals("human@example.test", exception.identity.email)
+        assertEquals(true, exception.identity.emailVerified)
+    }
+
+    @Test
+    fun `rejects unlinked identities without a verified nonblank email`() = runTest {
+        listOf(
+            oidcUser(emailVerified = false),
+            oidcUser(email = "   "),
+        ).forEach { oidcUser ->
+            val exception = assertFailsWith<OAuth2AuthenticationException> {
+                resolver(IdentityLookup(), linked = false).resolveOrThrowUnlinked("pt-app", oidcUser)
+            }
+
+            assertEquals("local_principal_not_eligible", exception.error.errorCode)
+        }
+    }
+
+    @Test
+    fun `resolves a linked principal through resolve or throw unlinked`() = runTest {
+        val principal = resolver(IdentityLookup()).resolveOrThrowUnlinked("pt-app", oidcUser())
+
+        assertEquals("principal-1", principal.context.principalId)
+        assertEquals("oidc:user-1", principal.context.subject)
+    }
+
+    private fun resolver(identityLookup: IdentityLookup, linked: Boolean = true): OidcAuthenticatedPrincipalResolver =
         OidcAuthenticatedPrincipalResolver(
-            ExternalIdentityResolutionService(LinkGateway(), identityLookup),
+            ExternalIdentityResolutionService(LinkGateway(linked), identityLookup),
             issuer,
         )
 
@@ -78,14 +115,16 @@ class OidcAuthenticatedPrincipalResolverTest {
         audience: List<String> = listOf("pt-app"),
         azp: String? = "pt-app",
         acr: String? = null,
+        email: String? = "human@example.test",
+        emailVerified: Boolean = true,
     ): OidcIdToken {
         val claims = mutableMapOf<String, Any>(
             "iss" to issuer,
             "sub" to "oidc:user-1",
             "aud" to audience,
-            "email" to "human@example.test",
-            "email_verified" to true,
+            "email_verified" to emailVerified,
         )
+        if (email != null) claims["email"] = email
         if (azp != null) claims["azp"] = azp
         if (acr != null) claims["acr"] = acr
         val token = OidcIdToken(
@@ -97,12 +136,15 @@ class OidcAuthenticatedPrincipalResolverTest {
         return token
     }
 
-    private fun oidcUser() = DefaultOidcUser(emptyList(), oidcIdToken())
+    private fun oidcUser(email: String? = "human@example.test", emailVerified: Boolean = true) =
+        DefaultOidcUser(emptyList(), oidcIdToken(email = email, emailVerified = emailVerified))
 
-    private class LinkGateway : ExternalIdentityLinkGateway {
-        override suspend fun findByIssuerAndSubject(issuer: String, subject: String) = listOf(
-            ExternalIdentityLink(issuer, subject, "principal-1", ExternalIdentityLinkStatus.APPROVED),
-        )
+    private class LinkGateway(private val linked: Boolean) : ExternalIdentityLinkGateway {
+        override suspend fun findByIssuerAndSubject(issuer: String, subject: String) = if (linked) {
+            listOf(ExternalIdentityLink(issuer, subject, "principal-1", ExternalIdentityLinkStatus.APPROVED))
+        } else {
+            emptyList()
+        }
 
         override suspend fun create(issuer: String, subject: String, principalId: String) = Unit
 

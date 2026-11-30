@@ -295,7 +295,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -342,6 +342,35 @@ jobs:
           path: apps/web/marketing/playwright-report/
           retention-days: 7
 
+  admin-e2e:
+    name: 🛡️ Admin E2E
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-frontend
+        with:
+          install-playwright: 'true'
+          playwright-package: '@profiletailors/admin'
+          playwright-browsers: 'chromium'
+
+      - name: Run Admin E2E
+        shell: bash
+        run: pnpm --filter @profiletailors/admin test:e2e
+
+      - name: Upload Admin Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: admin-e2e-report
+          path: apps/web/admin/e2e/playwright-mocked-report/
+          retention-days: 7
+
   # ──────────────────────────────────────────────────────────────
   # 7. Dashboard E2E (Playwright — isolated browser/API mocks)
   #
@@ -376,12 +405,30 @@ jobs:
             -c e2e/playwright.scheduler.config.ts \
             --shard=${{ matrix.shard }}/4
 
+      - name: Run invitee onboarding E2E
+        if: matrix.shard == 1
+        shell: bash
+        run: |
+          pnpm --filter app exec playwright test \
+            -c e2e/playwright.config.ts \
+            e2e/specs/invitee-private-beta.spec.ts \
+            --grep "3.4c A claimed invitation offers the localized sign-in link" \
+            --project=chromium
+
       - name: Upload Scheduler E2E report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: scheduler-e2e-report-${{ matrix.shard }}
           path: apps/web/app/e2e/playwright-scheduler-report/
+          retention-days: 7
+
+      - name: Upload Invitee Playwright report
+        if: failure() && matrix.shard == 1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: invitee-e2e-report
+          path: apps/web/app/e2e/playwright-report/
           retention-days: 7
 
   media-e2e-mocked:
@@ -421,6 +468,7 @@ jobs:
       - backend-bdd
       - backend-postgres
       - marketing-e2e
+      - admin-e2e
       - dashboard-e2e-mocked
       - media-e2e-mocked
     runs-on: ubuntu-latest
