@@ -26,6 +26,9 @@ import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.spyk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -83,6 +86,32 @@ class BulkPublishingHandlersTest {
         assertThrows<AuthorizationDeniedException> {
             handler.handle(ValidateBulkCommand(workspaceId = workspaceId, csvText = "bodyText\nPrivate"))
         }
+    }
+
+    @Test
+    fun `validate handler waits for membership before validating`() = runTest {
+        val workspaceId = "ws-pending"
+        val csvText = "bodyText,scheduledFor,timezone,media_urls,hashtags\nHello,2026-02-01T12:00:00Z,UTC,,"
+        val membershipCheckStarted = CompletableDeferred<Unit>()
+        val membershipApproved = CompletableDeferred<Unit>()
+        val gate = mockk<WorkspaceMembershipGate>()
+        val pipeline = spyk(validationPipeline)
+        coEvery { gate.requireActiveMember(workspaceId) } coAnswers {
+            membershipCheckStarted.complete(Unit)
+            membershipApproved.await()
+        }
+        val handler = ValidateBulkHandler(pipeline, gate)
+        val validation = async {
+            handler.handle(ValidateBulkCommand(workspaceId = workspaceId, csvText = csvText))
+        }
+
+        membershipCheckStarted.await()
+        validation.isCompleted shouldBe false
+        coVerify(exactly = 0) { pipeline.validate(workspaceId, csvText) }
+        membershipApproved.complete(Unit)
+
+        validation.await().rows.single().status shouldBe "VALID"
+        coVerify(exactly = 1) { pipeline.validate(workspaceId, csvText) }
     }
 
     @Test
