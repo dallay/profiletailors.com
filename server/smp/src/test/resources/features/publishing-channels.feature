@@ -3,6 +3,7 @@ Feature: Publishing channels and providers
   Publishing channels domain: list connected channels and configured providers.
 
   Scenario: List channels (empty)
+    Given the verified user has an active workspace membership
     When the client lists connected channels
     Then the publishing response status should be 200
     And the channels list should be empty
@@ -61,6 +62,49 @@ Feature: Publishing channels and providers
     Then the publishing response status should be 400
 
   Scenario: Refresh avatars with no channels returns zero counts
+    Given the verified user has an active workspace membership
     When the client refreshes channel avatars
     Then the publishing response status should be 200
     And the avatar refresh should report zero refreshed accounts
+
+  Scenario: Non-member cannot list another workspace's connected channels
+    Given the verified user has an active workspace membership
+    And workspace "10000000-0000-4000-8000-000000000002" has a connected LinkedIn account for a non-member
+    When the non-member lists connected channels in workspace "10000000-0000-4000-8000-000000000002"
+    Then the publishing response status should be 403
+
+  Scenario: Non-member cannot refresh another workspace's channel avatars
+    Given the verified user has an active workspace membership
+    And workspace "10000000-0000-4000-8000-000000000002" has a connected LinkedIn account for a non-member
+    When the non-member refreshes channel avatars in workspace "10000000-0000-4000-8000-000000000002"
+    Then the publishing response status should be 403
+
+  Scenario: Non-member cannot initiate a connection in another workspace
+    Given the verified user has an active workspace membership
+    And workspace "10000000-0000-4000-8000-000000000002" exists
+    When the non-member initiates a LinkedIn connection in workspace "10000000-0000-4000-8000-000000000002"
+    Then the publishing response status should be 403
+
+  Scenario: Non-member cannot complete a connection in another workspace
+    Given the verified user has an active workspace membership
+    And workspace "10000000-0000-4000-8000-000000000002" exists
+    When the non-member completes a LinkedIn connection in workspace "10000000-0000-4000-8000-000000000002"
+    Then the publishing response status should be 403
+
+  Scenario: Non-member cannot initiate a generic provider connection in another workspace
+    Given the verified user has an active workspace membership
+    And workspace "10000000-0000-4000-8000-000000000002" exists
+    When the non-member initiates a Threads provider connection in workspace "10000000-0000-4000-8000-000000000002"
+    Then the publishing response status should be 403
+
+  Scenario: Non-member cannot complete a generic provider connection in another workspace
+    Given the verified user has an active workspace membership
+    And workspace "10000000-0000-4000-8000-000000000002" exists
+    When the non-member completes a Threads provider connection in workspace "10000000-0000-4000-8000-000000000002"
+    Then the publishing response status should be 403
+
+  Scenario: Non-member cannot disconnect a connection in another workspace
+    Given the verified user has an active workspace membership
+    And workspace "10000000-0000-4000-8000-000000000002" has a connected LinkedIn account for a non-member
+    When the non-member disconnects the LinkedIn connection in workspace "10000000-0000-4000-8000-000000000002"
+    Then the publishing response status should be 403

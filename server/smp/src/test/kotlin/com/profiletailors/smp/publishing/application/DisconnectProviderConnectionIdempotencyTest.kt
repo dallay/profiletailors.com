@@ -49,7 +49,7 @@ class DisconnectProviderConnectionIdempotencyTest {
         )
         val handler = DisconnectProviderConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(),
-            resourceContextProvider = FixedResourceContextProvider("workspace-1"),
+            publishingWorkspaceAccess = allowingPublishingWorkspaceAccess(FixedResourceContextProvider("workspace-1")),
             socialConnectionRepository = MissingConnectionRepository(),
             socialAccountRepository = RecordingSocialAccountRepository(order),
             credentialGateway = RecordingProviderCredentialGateway(order),
@@ -74,7 +74,7 @@ class DisconnectProviderConnectionIdempotencyTest {
         val tombstones = RecordingTombstoneRepository()
         val handler = DisconnectProviderConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(),
-            resourceContextProvider = FixedResourceContextProvider("workspace-1"),
+            publishingWorkspaceAccess = allowingPublishingWorkspaceAccess(FixedResourceContextProvider("workspace-1")),
             socialConnectionRepository = SingleConnectionRepository(
                 SocialConnection(
                     id = "connection-1",
@@ -120,7 +120,7 @@ class DisconnectProviderConnectionIdempotencyTest {
         )
         val handler = DisconnectProviderConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(),
-            resourceContextProvider = FixedResourceContextProvider("workspace-1"),
+            publishingWorkspaceAccess = allowingPublishingWorkspaceAccess(FixedResourceContextProvider("workspace-1")),
             socialConnectionRepository = SingleConnectionRepository(
                 SocialConnection(
                     id = "connection-1",
@@ -162,7 +162,7 @@ class DisconnectProviderConnectionIdempotencyTest {
         )
         val handler = DisconnectProviderConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(),
-            resourceContextProvider = FixedResourceContextProvider("workspace-1"),
+            publishingWorkspaceAccess = allowingPublishingWorkspaceAccess(FixedResourceContextProvider("workspace-1")),
             socialConnectionRepository = MissingConnectionRepository(),
             socialAccountRepository = RecordingSocialAccountRepository(mutableListOf()),
             credentialGateway = RecordingProviderCredentialGateway(mutableListOf()),
@@ -181,7 +181,7 @@ class DisconnectProviderConnectionIdempotencyTest {
     fun `throws not found when connection is unknown and no tombstone exists`() = runTest {
         val handler = DisconnectProviderConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(),
-            resourceContextProvider = FixedResourceContextProvider("workspace-1"),
+            publishingWorkspaceAccess = allowingPublishingWorkspaceAccess(FixedResourceContextProvider("workspace-1")),
             socialConnectionRepository = MissingConnectionRepository(),
             socialAccountRepository = RecordingSocialAccountRepository(mutableListOf()),
             credentialGateway = RecordingProviderCredentialGateway(mutableListOf()),

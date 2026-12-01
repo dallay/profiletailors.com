@@ -94,11 +94,11 @@ class SocialContentPostIsolationException :
 
 @Service
 class SocialContentPostQueryHandler(
-    private val resourceContextProvider: ResourceContextProvider,
+    private val publishingWorkspaceAccess: PublishingWorkspaceAccess,
     private val reader: SocialContentReader,
 ) : QueryHandler<SocialContentPostQuery, SocialPost> {
     override suspend fun handle(query: SocialContentPostQuery): SocialPost {
-        val scope = currentWorkspaceScope(resourceContextProvider)
+        val scope = WorkspaceScope(publishingWorkspaceAccess.requireActiveWorkspace())
         val post = reader.findPost(scope, ExternalPostId(query.externalPostId))
             ?: throw SocialContentPostNotFoundException(query.externalPostId)
         if (post.scope != scope) {

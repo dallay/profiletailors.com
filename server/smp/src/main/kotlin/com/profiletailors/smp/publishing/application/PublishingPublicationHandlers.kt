@@ -3,7 +3,6 @@ package com.profiletailors.smp.publishing.application
 import com.profiletailors.common.domain.Service
 import com.profiletailors.common.domain.bus.command.CommandWithResultHandler
 import com.profiletailors.common.domain.context.PrincipalContextProvider
-import com.profiletailors.common.domain.context.ResourceContextProvider
 import com.profiletailors.common.domain.persistence.AtomicTransactionRunner
 import com.profiletailors.smp.identity.application.AuthFeature
 import com.profiletailors.smp.identity.application.EmailVerificationPolicy
@@ -33,7 +32,6 @@ import com.profiletailors.smp.publishing.domain.PublicationRepository
 import com.profiletailors.smp.publishing.domain.PublicationSchedulingPolicy
 import com.profiletailors.smp.publishing.domain.PublicationStatus
 import com.profiletailors.smp.publishing.domain.SocialAccountRepository
-import com.profiletailors.smp.tenancy.application.requireWorkspaceContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Clock
 import java.time.Instant
@@ -44,7 +42,7 @@ import java.time.Instant
 @Service
 internal class EditPublicationHandler(
     private val principalContextProvider: PrincipalContextProvider,
-    private val resourceContextProvider: ResourceContextProvider,
+    private val publishingWorkspaceAccess: PublishingWorkspaceAccess,
     private val socialAccountRepository: SocialAccountRepository,
     private val publicationRepository: PublicationRepository,
     private val publicationAssetRepository: PublicationAssetRepository,
@@ -75,7 +73,7 @@ internal class EditPublicationHandler(
             emailVerificationPolicy,
             AuthFeature.PUBLISH_CONTENT,
         )
-        val workspaceId = requireNotNull(resourceContextProvider.requireWorkspaceContext().workspaceId)
+        val workspaceId = publishingWorkspaceAccess.requireActiveWorkspace()
         val current = publicationRepository.findByWorkspaceAndId(workspaceId, command.publicationId)
             ?: throw PublicationNotFoundException(command.publicationId)
         PublicationLifecyclePolicy.requireEditable(current)
@@ -186,7 +184,7 @@ internal class EditPublicationHandler(
 @Service
 internal class DeletePublicationHandler(
     private val principalContextProvider: PrincipalContextProvider,
-    private val resourceContextProvider: ResourceContextProvider,
+    private val publishingWorkspaceAccess: PublishingWorkspaceAccess,
     private val publicationRepository: PublicationRepository,
     private val publicationJobRepository: PublicationJobRepository,
     private val transactionRunner: AtomicTransactionRunner,
@@ -214,7 +212,7 @@ internal class DeletePublicationHandler(
             emailVerificationPolicy,
             AuthFeature.PUBLISH_CONTENT,
         )
-        val workspaceId = requireNotNull(resourceContextProvider.requireWorkspaceContext().workspaceId)
+        val workspaceId = publishingWorkspaceAccess.requireActiveWorkspace()
         val current = publicationRepository.findByWorkspaceAndId(workspaceId, command.publicationId)
             ?: throw PublicationNotFoundException(command.publicationId)
         transactionRunner.runAtomically {
@@ -251,7 +249,7 @@ internal class DeletePublicationHandler(
 @Service
 internal class CancelPublicationHandler(
     private val principalContextProvider: PrincipalContextProvider,
-    private val resourceContextProvider: ResourceContextProvider,
+    private val publishingWorkspaceAccess: PublishingWorkspaceAccess,
     private val publicationRepository: PublicationRepository,
     private val publicationJobRepository: PublicationJobRepository,
     private val transactionRunner: AtomicTransactionRunner,
@@ -274,7 +272,7 @@ internal class CancelPublicationHandler(
             emailVerificationPolicy,
             AuthFeature.PUBLISH_CONTENT,
         )
-        val workspaceId = requireNotNull(resourceContextProvider.requireWorkspaceContext().workspaceId)
+        val workspaceId = publishingWorkspaceAccess.requireActiveWorkspace()
         val current = publicationRepository.findByWorkspaceAndId(workspaceId, command.publicationId)
             ?: throw PublicationNotFoundException(command.publicationId)
         val cancelledAt = clock.instant()
@@ -301,7 +299,7 @@ internal class CancelPublicationHandler(
 @Service
 internal class RetryPublicationHandler(
     private val principalContextProvider: PrincipalContextProvider,
-    private val resourceContextProvider: ResourceContextProvider,
+    private val publishingWorkspaceAccess: PublishingWorkspaceAccess,
     private val publicationRepository: PublicationRepository,
     private val publicationJobRepository: PublicationJobRepository,
     private val transactionRunner: AtomicTransactionRunner,
@@ -326,7 +324,7 @@ internal class RetryPublicationHandler(
             emailVerificationPolicy,
             AuthFeature.SCHEDULE_POST,
         )
-        val workspaceId = requireNotNull(resourceContextProvider.requireWorkspaceContext().workspaceId)
+        val workspaceId = publishingWorkspaceAccess.requireActiveWorkspace()
         val current = publicationRepository.findByWorkspaceAndId(workspaceId, command.publicationId)
             ?: throw PublicationNotFoundException(command.publicationId)
         val now = clock.instant()
@@ -364,7 +362,7 @@ internal class RetryPublicationHandler(
 @Service
 internal class ReschedulePublicationHandler(
     private val principalContextProvider: PrincipalContextProvider,
-    private val resourceContextProvider: ResourceContextProvider,
+    private val publishingWorkspaceAccess: PublishingWorkspaceAccess,
     private val publicationRepository: PublicationRepository,
     private val publicationJobRepository: PublicationJobRepository,
     private val transactionRunner: AtomicTransactionRunner,
@@ -389,7 +387,7 @@ internal class ReschedulePublicationHandler(
             emailVerificationPolicy,
             AuthFeature.SCHEDULE_POST,
         )
-        val workspaceId = requireNotNull(resourceContextProvider.requireWorkspaceContext().workspaceId)
+        val workspaceId = publishingWorkspaceAccess.requireActiveWorkspace()
         val current = publicationRepository.findByWorkspaceAndId(workspaceId, command.publicationId)
             ?: throw PublicationNotFoundException(command.publicationId)
         PublicationLifecyclePolicy.requireEditable(current)

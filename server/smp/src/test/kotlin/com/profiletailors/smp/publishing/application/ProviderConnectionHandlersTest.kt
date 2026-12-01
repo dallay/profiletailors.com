@@ -51,12 +51,15 @@ class ProviderConnectionHandlersTest {
     )
     private val fixedClock: Clock = Clock.fixed(Instant.parse("2026-09-27T10:00:00Z"), ZoneOffset.UTC)
 
+    private fun workspaceAccess(): PublishingWorkspaceAccess =
+        allowingPublishingWorkspaceAccess(FixedResourceContextProvider(workspaceContext))
+
     @Test
     fun `initiate signs state and returns authorization url for configured threads provider`() = runTest {
         val signer = RecordingOAuthStateSigner()
         val handler = InitiateProviderConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = workspaceAccess(),
             oauthStateSigner = signer,
             authorizationRegistry = ProviderAuthorizationRegistry.from(
                 SocialProvider.THREADS to ConfigurableAuthorizationUrlBuilder(
@@ -91,7 +94,7 @@ class ProviderConnectionHandlersTest {
     fun `initiate rejects unregistered provider`() = runTest {
         val handler = InitiateProviderConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = workspaceAccess(),
             oauthStateSigner = RecordingOAuthStateSigner(),
             authorizationRegistry = ProviderAuthorizationRegistry.from(),
             clock = fixedClock,
@@ -113,7 +116,7 @@ class ProviderConnectionHandlersTest {
     fun `initiate rejects provider that is not configured`() = runTest {
         val handler = InitiateProviderConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = workspaceAccess(),
             oauthStateSigner = RecordingOAuthStateSigner(),
             authorizationRegistry = ProviderAuthorizationRegistry.from(
                 SocialProvider.THREADS to ConfigurableAuthorizationUrlBuilder(configured = false),
@@ -137,7 +140,7 @@ class ProviderConnectionHandlersTest {
     fun `initiate rejects redirect uri outside the allow list`() = runTest {
         val handler = InitiateProviderConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = workspaceAccess(),
             oauthStateSigner = RecordingOAuthStateSigner(),
             authorizationRegistry = ProviderAuthorizationRegistry.from(
                 SocialProvider.THREADS to ConfigurableAuthorizationUrlBuilder(
@@ -164,7 +167,7 @@ class ProviderConnectionHandlersTest {
     fun `initiate respects restrictive catalog policy`() = runTest {
         val handler = InitiateProviderConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = workspaceAccess(),
             oauthStateSigner = RecordingOAuthStateSigner(),
             authorizationRegistry = ProviderAuthorizationRegistry.from(
                 SocialProvider.THREADS to ConfigurableAuthorizationUrlBuilder(configured = true),
@@ -194,7 +197,7 @@ class ProviderConnectionHandlersTest {
         val publisher = RecordingChannelEventPublisher()
         val handler = CompleteProviderConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = workspaceAccess(),
             connectionRegistry = ProviderConnectionRegistry.from(
                 SocialProvider.THREADS to FakeSocialConnectionProvider(),
             ),
@@ -238,7 +241,7 @@ class ProviderConnectionHandlersTest {
         val state = signer.sign(signer.payload!!)
         val handler = CompleteProviderConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = workspaceAccess(),
             connectionRegistry = ProviderConnectionRegistry.from(
                 SocialProvider.THREADS to FakeSocialConnectionProvider(),
             ),
@@ -275,7 +278,7 @@ class ProviderConnectionHandlersTest {
         val state = signer.sign(signer.payload!!)
         val handler = CompleteProviderConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = workspaceAccess(),
             connectionRegistry = ProviderConnectionRegistry.from(
                 SocialProvider.THREADS to FakeSocialConnectionProvider(),
             ),
@@ -312,7 +315,7 @@ class ProviderConnectionHandlersTest {
         val state = signer.sign(signer.payload!!)
         val handler = CompleteProviderConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = workspaceAccess(),
             connectionRegistry = ProviderConnectionRegistry.from(
                 SocialProvider.THREADS to FakeSocialConnectionProvider(),
             ),
@@ -347,7 +350,7 @@ class ProviderConnectionHandlersTest {
         val state = signer.sign(signer.payload!!)
         val handler = CompleteProviderConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = workspaceAccess(),
             connectionRegistry = ProviderConnectionRegistry.from(),
             oauthStateSigner = signer,
             authorizationRegistry = ProviderAuthorizationRegistry.from(
@@ -382,7 +385,7 @@ class ProviderConnectionHandlersTest {
         val state = signer.sign(signer.payload!!)
         val handler = CompleteProviderConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = workspaceAccess(),
             connectionRegistry = ProviderConnectionRegistry.from(
                 SocialProvider.THREADS to FakeSocialConnectionProvider(),
             ),

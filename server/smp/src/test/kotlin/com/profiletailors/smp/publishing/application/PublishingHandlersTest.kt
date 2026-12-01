@@ -97,6 +97,7 @@ class PublishingHandlersTest {
         workspaceId = "workspace-1",
     )
     private val fixedClock: Clock = Clock.fixed(Instant.parse("2026-05-26T12:00:00Z"), ZoneOffset.UTC)
+    private val workspaceMembershipGate = mockk<WorkspaceMembershipGate>(relaxed = true)
 
     /** Returns emailStatus = VERIFIED for all lookups so the email-verification gate passes. */
     private val verifiedPrincipalIdentityLookup = VerifiedPrincipalIdentityLookup()
@@ -172,7 +173,7 @@ class PublishingHandlersTest {
         mediaResolver: FakeMediaAssetResolver = FakeMediaAssetResolver(),
     ): EditPublicationHandler = EditPublicationHandler(
         principalContextProvider = FixedPrincipalContextProvider(principalContext),
-        resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+        publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
         socialAccountRepository = activeLinkedInAccounts(),
         publicationRepository = publicationRepository,
         publicationAssetRepository = InMemoryPublicationAssetRepository(emptyList()),
@@ -286,7 +287,7 @@ class PublishingHandlersTest {
         val transactionRunner = recordingTransactionRunner()
         val handler = CompleteLinkedInConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialConnectionProvider = FakeSocialConnectionProvider(),
             oauthStateSigner = stateSigner,
             authorizationUrlBuilder = FakeAuthorizationUrlBuilder(),
@@ -317,7 +318,7 @@ class PublishingHandlersTest {
         val stateSigner = CapturingOAuthStateSigner()
         val handler = InitiateLinkedInConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             oauthStateSigner = stateSigner,
             authorizationUrlBuilder = FakeAuthorizationUrlBuilder(),
             clock = fixedClock,
@@ -336,7 +337,7 @@ class PublishingHandlersTest {
     fun `rejects linkedin initiation when provider is not configured`() = runTest {
         val handler = InitiateLinkedInConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             oauthStateSigner = CapturingOAuthStateSigner(),
             authorizationUrlBuilder = FakeAuthorizationUrlBuilder(configured = false),
             clock = fixedClock,
@@ -353,7 +354,7 @@ class PublishingHandlersTest {
     fun `rejects linkedin initiation with unregistered redirect uri`() = runTest {
         val handler = InitiateLinkedInConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             oauthStateSigner = CapturingOAuthStateSigner(),
             authorizationUrlBuilder = FakeAuthorizationUrlBuilder(),
             clock = fixedClock,
@@ -384,7 +385,7 @@ class PublishingHandlersTest {
                 ),
             ),
         )
-        val handler = ListConnectedChannelsHandler(FixedResourceContextProvider(workspaceContext), repository)
+        val handler = ListConnectedChannelsHandler(publishingWorkspaceAccess(workspaceContext), repository)
 
         val result = handler.handle(ListConnectedChannelsQuery())
 
@@ -412,7 +413,7 @@ class PublishingHandlersTest {
                 ),
             ),
         )
-        val handler = ListConnectedChannelsHandler(FixedResourceContextProvider(workspaceContext), repository)
+        val handler = ListConnectedChannelsHandler(publishingWorkspaceAccess(workspaceContext), repository)
 
         val result = handler.handle(ListConnectedChannelsQuery())
 
@@ -425,7 +426,7 @@ class PublishingHandlersTest {
         val provider = FakeSocialConnectionProvider()
         val handler = CompleteLinkedInConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialConnectionProvider = provider,
             oauthStateSigner = CapturingOAuthStateSigner(
                 payload = validStatePayload(workspaceId = "other-workspace"),
@@ -457,7 +458,7 @@ class PublishingHandlersTest {
         val provider = FakeSocialConnectionProvider()
         val handler = CompleteLinkedInConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialConnectionProvider = provider,
             oauthStateSigner = CapturingOAuthStateSigner(
                 payload = validStatePayload(expiresAt = Instant.parse("2026-05-26T11:59:59Z")),
@@ -489,7 +490,7 @@ class PublishingHandlersTest {
         val provider = FakeSocialConnectionProvider()
         val handler = CompleteLinkedInConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialConnectionProvider = provider,
             oauthStateSigner = CapturingOAuthStateSigner(
                 payload = validStatePayload(redirectUri = "https://evil.example/cb"),
@@ -538,7 +539,7 @@ class PublishingHandlersTest {
         val transactionRunner = recordingTransactionRunner()
         val handler = CreatePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialAccountRepository = socialAccountRepository,
             publicationRepository = publicationRepository,
             publicationAssetRepository = assetRepository,
@@ -589,7 +590,7 @@ class PublishingHandlersTest {
         val assetRepository = InMemoryPublicationAssetRepository(emptyList())
         val handler = CreatePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialAccountRepository = socialAccountRepository,
             publicationRepository = publicationRepository,
             publicationAssetRepository = assetRepository,
@@ -636,7 +637,7 @@ class PublishingHandlersTest {
         val assetRepository = InMemoryPublicationAssetRepository(emptyList())
         val handler = CreatePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialAccountRepository = socialAccountRepository,
             publicationRepository = publicationRepository,
             publicationAssetRepository = assetRepository,
@@ -681,7 +682,7 @@ class PublishingHandlersTest {
         val assetRepository = InMemoryPublicationAssetRepository(emptyList())
         val handler = CreatePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialAccountRepository = socialAccountRepository,
             publicationRepository = publicationRepository,
             publicationAssetRepository = assetRepository,
@@ -729,7 +730,7 @@ class PublishingHandlersTest {
         val assetRepository = InMemoryPublicationAssetRepository(emptyList())
         val handler = CreatePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialAccountRepository = socialAccountRepository,
             publicationRepository = publicationRepository,
             publicationAssetRepository = assetRepository,
@@ -772,7 +773,7 @@ class PublishingHandlersTest {
         val jobRepository = InMemoryPublicationJobRepository()
         val handler = ReschedulePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             publicationRepository = publicationRepository,
             publicationJobRepository = jobRepository,
             transactionRunner = recordingTransactionRunner(),
@@ -824,7 +825,7 @@ class PublishingHandlersTest {
         }
         val handler = EditPublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialAccountRepository = socialAccountRepository,
             publicationRepository = publicationRepository,
             publicationAssetRepository = InMemoryPublicationAssetRepository(emptyList()),
@@ -892,7 +893,7 @@ class PublishingHandlersTest {
         )
         val handler = EditPublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialAccountRepository = socialAccountRepository,
             publicationRepository = publicationRepository,
             publicationAssetRepository = InMemoryPublicationAssetRepository(emptyList()),
@@ -1017,7 +1018,7 @@ class PublishingHandlersTest {
         )
         val handler = CreatePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialAccountRepository = socialAccountRepository,
             publicationRepository = publicationRepository,
             publicationAssetRepository = assetRepository,
@@ -1081,7 +1082,7 @@ class PublishingHandlersTest {
         }
         val handler = EditPublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialAccountRepository = socialAccountRepository,
             publicationRepository = publicationRepository,
             publicationAssetRepository = InMemoryPublicationAssetRepository(emptyList()),
@@ -1126,7 +1127,7 @@ class PublishingHandlersTest {
         val transactionRunner = recordingTransactionRunner()
         val handler = CancelPublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             publicationRepository = publicationRepository,
             publicationJobRepository = jobRepository,
             transactionRunner = transactionRunner,
@@ -1158,7 +1159,7 @@ class PublishingHandlersTest {
         val jobRepository = InMemoryPublicationJobRepository()
         val handler = RetryPublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             publicationRepository = publicationRepository,
             publicationJobRepository = jobRepository,
             transactionRunner = recordingTransactionRunner(),
@@ -1200,7 +1201,7 @@ class PublishingHandlersTest {
         val jobRepository = InMemoryPublicationJobRepository()
         val handler = RetryPublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             publicationRepository = publicationRepository,
             publicationJobRepository = jobRepository,
             transactionRunner = recordingTransactionRunner(),
@@ -1253,7 +1254,7 @@ class PublishingHandlersTest {
         val transactionRunner = recordingTransactionRunner()
         val handler = RetryPublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             publicationRepository = publicationRepository,
             publicationJobRepository = jobRepository,
             transactionRunner = transactionRunner,
@@ -1296,7 +1297,7 @@ class PublishingHandlersTest {
         val transactionRunner = recordingTransactionRunner()
         val handler = ReschedulePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             publicationRepository = publicationRepository,
             publicationJobRepository = jobRepository,
             transactionRunner = transactionRunner,
@@ -1333,7 +1334,7 @@ class PublishingHandlersTest {
         val jobRepository = InMemoryPublicationJobRepository()
         val handler = ReschedulePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             publicationRepository = publicationRepository,
             publicationJobRepository = jobRepository,
             transactionRunner = recordingTransactionRunner(),
@@ -1616,7 +1617,7 @@ class PublishingHandlersTest {
         val transactionRunner = recordingTransactionRunner()
         val handler = ReschedulePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             publicationRepository = publicationRepository,
             publicationJobRepository = jobRepository,
             transactionRunner = transactionRunner,
@@ -1694,7 +1695,7 @@ class PublishingHandlersTest {
         val assetRepository = InMemoryPublicationAssetRepository(emptyList())
         val handler = CreatePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialAccountRepository = socialAccountRepository,
             publicationRepository = publicationRepository,
             publicationAssetRepository = assetRepository,
@@ -1728,7 +1729,7 @@ class PublishingHandlersTest {
         val socialAccountRepository = InMemorySocialAccountRepository()
         val handler = EditPublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialAccountRepository = socialAccountRepository,
             publicationRepository = publicationRepository,
             publicationAssetRepository = InMemoryPublicationAssetRepository(emptyList()),
@@ -1761,7 +1762,7 @@ class PublishingHandlersTest {
         val jobRepository = InMemoryPublicationJobRepository()
         val handler = CancelPublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             publicationRepository = publicationRepository,
             publicationJobRepository = jobRepository,
             transactionRunner = recordingTransactionRunner(),
@@ -1783,7 +1784,7 @@ class PublishingHandlersTest {
         val jobRepository = InMemoryPublicationJobRepository()
         val handler = RetryPublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             publicationRepository = publicationRepository,
             publicationJobRepository = jobRepository,
             transactionRunner = recordingTransactionRunner(),
@@ -1806,7 +1807,7 @@ class PublishingHandlersTest {
         val jobRepository = InMemoryPublicationJobRepository()
         val handler = ReschedulePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             publicationRepository = publicationRepository,
             publicationJobRepository = jobRepository,
             transactionRunner = recordingTransactionRunner(),
@@ -2471,7 +2472,7 @@ class PublishingHandlersTest {
 
         val handler = CreatePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialAccountRepository = socialAccountRepository,
             publicationRepository = publicationRepository,
             publicationAssetRepository = assetRepository,
@@ -2522,7 +2523,7 @@ class PublishingHandlersTest {
 
         val handler = CreatePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialAccountRepository = socialAccountRepository,
             publicationRepository = publicationRepository,
             publicationAssetRepository = assetRepository,
@@ -2582,7 +2583,7 @@ class PublishingHandlersTest {
 
         val handler = CreatePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialAccountRepository = socialAccountRepository,
             publicationRepository = publicationRepository,
             publicationAssetRepository = assetRepository,
@@ -2631,7 +2632,7 @@ class PublishingHandlersTest {
 
         val handler = CreatePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialAccountRepository = socialAccountRepository,
             publicationRepository = publicationRepository,
             publicationAssetRepository = assetRepository,
@@ -2696,7 +2697,7 @@ class PublishingHandlersTest {
 
         val handler = CreatePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialAccountRepository = socialAccountRepository,
             publicationRepository = publicationRepository,
             publicationAssetRepository = assetRepository,
@@ -2746,7 +2747,7 @@ class PublishingHandlersTest {
 
         val handler = CreatePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialAccountRepository = socialAccountRepository,
             publicationRepository = publicationRepository,
             publicationAssetRepository = assetRepository,
@@ -2806,7 +2807,7 @@ class PublishingHandlersTest {
 
         val handler = EditPublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialAccountRepository = socialAccountRepository,
             publicationRepository = publicationRepository,
             publicationAssetRepository = assetRepository,
@@ -2868,7 +2869,7 @@ class PublishingHandlersTest {
 
         val handler = EditPublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialAccountRepository = socialAccountRepository,
             publicationRepository = publicationRepository,
             publicationAssetRepository = assetRepository,
@@ -2930,7 +2931,7 @@ class PublishingHandlersTest {
 
         val handler = EditPublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialAccountRepository = socialAccountRepository,
             publicationRepository = publicationRepository,
             publicationAssetRepository = assetRepository,
@@ -2964,7 +2965,7 @@ class PublishingHandlersTest {
         val state = stateSigner.sign(validStatePayload())
         val handler = CompleteLinkedInConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialConnectionProvider = FakeSocialConnectionProvider(),
             oauthStateSigner = stateSigner,
             authorizationUrlBuilder = FakeAuthorizationUrlBuilder(),
@@ -3001,7 +3002,7 @@ class PublishingHandlersTest {
         val transactionRunner = RecordingAtomicTransactionRunner(order)
         val handler = CompleteLinkedInConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialConnectionProvider = FakeSocialConnectionProvider(),
             oauthStateSigner = stateSigner,
             authorizationUrlBuilder = FakeAuthorizationUrlBuilder(),
@@ -3042,7 +3043,7 @@ class PublishingHandlersTest {
         val transactionRunner = RecordingAtomicTransactionRunner(order)
         val handler = CompleteLinkedInConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialConnectionProvider = FakeSocialConnectionProvider(),
             oauthStateSigner = stateSigner,
             authorizationUrlBuilder = FakeAuthorizationUrlBuilder(),
@@ -3090,7 +3091,7 @@ class PublishingHandlersTest {
         val transactionRunner = recordingTransactionRunner()
         val handler = CreatePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialAccountRepository = socialAccountRepository,
             publicationRepository = publicationRepository,
             publicationAssetRepository = InMemoryPublicationAssetRepository(emptyList()),
@@ -3150,7 +3151,7 @@ class PublishingHandlersTest {
         }
         val handler = EditPublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             socialAccountRepository = socialAccountRepository,
             publicationRepository = publicationRepository,
             publicationAssetRepository = InMemoryPublicationAssetRepository(emptyList()),
@@ -3218,7 +3219,7 @@ class PublishingHandlersTest {
         val publicationRepository = InMemoryPublicationRepository(publication, jobRepository = jobRepository)
         val handler = DeletePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             publicationRepository = publicationRepository,
             publicationJobRepository = jobRepository,
             transactionRunner = recordingTransactionRunner(),
@@ -3242,7 +3243,7 @@ class PublishingHandlersTest {
         val jobRepository = InMemoryPublicationJobRepository()
         val handler = DeletePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             publicationRepository = publicationRepository,
             publicationJobRepository = jobRepository,
             transactionRunner = recordingTransactionRunner(),
@@ -3274,7 +3275,7 @@ class PublishingHandlersTest {
         val publicationRepository = InMemoryPublicationRepository(publication)
         val handler = DeletePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             publicationRepository = publicationRepository,
             publicationJobRepository = InMemoryPublicationJobRepository(),
             transactionRunner = recordingTransactionRunner(),
@@ -3303,7 +3304,7 @@ class PublishingHandlersTest {
         )
         val handler = DeletePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             publicationRepository = InMemoryPublicationRepository(publication),
             publicationJobRepository = InMemoryPublicationJobRepository(),
             transactionRunner = recordingTransactionRunner(),
@@ -3334,7 +3335,7 @@ class PublishingHandlersTest {
         )
         val handler = CancelPublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             publicationRepository = InMemoryPublicationRepository(publication),
             publicationJobRepository = InMemoryPublicationJobRepository(),
             transactionRunner = recordingTransactionRunner(),
@@ -3366,7 +3367,7 @@ class PublishingHandlersTest {
         )
         val handler = RetryPublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             publicationRepository = InMemoryPublicationRepository(publication),
             publicationJobRepository = InMemoryPublicationJobRepository(),
             transactionRunner = recordingTransactionRunner(),
@@ -3398,7 +3399,7 @@ class PublishingHandlersTest {
         )
         val handler = ReschedulePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = publishingWorkspaceAccess(workspaceContext),
             publicationRepository = InMemoryPublicationRepository(publication),
             publicationJobRepository = InMemoryPublicationJobRepository(),
             transactionRunner = recordingTransactionRunner(),
@@ -3561,4 +3562,10 @@ class PublishingHandlersTest {
         coEvery { gate.requireActiveMember(any()) } throws AuthorizationDeniedException()
         return gate
     }
+
+    private fun publishingWorkspaceAccess(workspaceContext: ResourceContext): PublishingWorkspaceAccess =
+        PublishingWorkspaceAccess(
+            FixedResourceContextProvider(workspaceContext),
+            workspaceMembershipGate,
+        )
 }

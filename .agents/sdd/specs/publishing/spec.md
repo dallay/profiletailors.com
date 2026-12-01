@@ -2785,8 +2785,10 @@ collision, validate `media_urls` via `MediaAssetResolver` (SSRF allowlist, 10MB)
 
 ### Requirement: Bulk Isolation, Auth, Idempotency
 
-All bulk endpoints MUST verify `path workspaceId == context workspaceId` else 403/404, require
-`emailStatus=VERIFIED` else 403, and enforce `idempotencyKey=sha256(ws+principal+csvHash)` → 409
+Bulk validate, schedule, and job-status endpoints MUST require active membership in the selected
+workspace before workspace-dependent validation, persistence access, or returning job rows. They
+MUST verify `path workspaceId == context workspaceId` else 403/404. Schedule MUST require
+`emailStatus=VERIFIED` else 403 and enforce `idempotencyKey=sha256(ws+principal+csvHash)` → 409
 with existing `jobId` on duplicate.
 
 #### Scenario: Workspace mismatch rejected and unverified blocked
@@ -2800,6 +2802,63 @@ with existing `jobId` on duplicate.
 - GIVEN same principal resubmits identical `csvHash`
 - WHEN schedule is called
 - THEN it MUST return 409 with existing `jobId`
+
+#### Scenario: Non-member cannot use bulk operations in another workspace
+
+- GIVEN an authenticated principal selects a workspace where they have no active membership
+- WHEN bulk validation, scheduling, or job-status lookup is requested
+- THEN the system MUST return 403
+- AND validation, workspace data reads, and scheduling writes MUST NOT occur
+
+### Requirement: Recurring Schedule Workspace Authorization
+
+Recurring schedule create, list, update, and delete endpoints MUST require active membership in the
+selected workspace before reading workspace records or performing writes. A non-member request MUST
+return 403 without reading or changing recurring schedules, template publications, or queued
+publications.
+
+#### Scenario: Non-member cannot access recurring schedules
+
+- GIVEN an authenticated principal selects a workspace where they have no active membership
+- WHEN the principal creates, lists, updates, or deletes a recurring schedule
+- THEN the system MUST return 403
+- AND recurring schedule and publication repositories MUST NOT be accessed
+
+### Requirement: Publishing Workspace Membership Isolation
+
+Publication create, edit, delete, cancel, retry, and reschedule operations MUST require active
+membership in the selected workspace before reading workspace records or performing writes.
+Provider connection initiation, completion, and disconnect, connected-channel listing, and avatar
+refresh MUST also require active workspace membership before provider calls, workspace data access,
+or side effects. Social-content post detail MUST require active membership before reading imported
+post data.
+
+#### Scenario: Non-member cannot manage another workspace's publications
+
+- GIVEN an authenticated principal selects a workspace where they have no active membership
+- WHEN the principal creates, edits, deletes, cancels, retries, or reschedules a publication
+- THEN the system MUST return 403
+- AND publication and social-account repositories MUST NOT be accessed
+
+#### Scenario: Non-member cannot manage provider connections
+
+- GIVEN an authenticated principal selects a workspace where they have no active membership
+- WHEN the principal initiates, completes, or disconnects a provider connection
+- THEN the system MUST return 403
+- AND provider calls, connection repositories, and credential operations MUST NOT run
+
+#### Scenario: Non-member cannot read or refresh connected channels
+
+- GIVEN an authenticated principal selects a workspace where they have no active membership
+- WHEN the principal lists channels or requests avatar refresh
+- THEN the system MUST return 403
+- AND social-account repositories and provider calls MUST NOT run
+
+#### Scenario: Non-member cannot read imported social content
+
+- GIVEN an authenticated principal selects a workspace where they have no active membership
+- WHEN the principal requests imported social-content post detail
+- THEN the system MUST return 403 before reading the post
 
 ### Requirement: Reuse Publishing Lifecycle
 

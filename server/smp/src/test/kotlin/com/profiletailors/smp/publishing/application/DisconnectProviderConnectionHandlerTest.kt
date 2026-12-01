@@ -45,8 +45,10 @@ class DisconnectProviderConnectionHandlerTest {
             principalContextProvider = FixedPrincipalContextProvider(
                 PrincipalContext("principal-1", PrincipalType.USER, "principal@example.com"),
             ),
-            resourceContextProvider = FixedResourceContextProvider(
-                ResourceContext(ResourceContextType.WORKSPACE, workspaceId = "workspace-1"),
+            publishingWorkspaceAccess = allowingPublishingWorkspaceAccess(
+                FixedResourceContextProvider(
+                    ResourceContext(ResourceContextType.WORKSPACE, workspaceId = "workspace-1"),
+                ),
             ),
             socialConnectionRepository = connectionRepository,
             socialAccountRepository = socialAccountRepository,

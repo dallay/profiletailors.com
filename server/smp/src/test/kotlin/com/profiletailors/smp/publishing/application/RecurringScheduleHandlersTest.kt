@@ -7,6 +7,8 @@ import com.profiletailors.common.domain.context.ResourceContext
 import com.profiletailors.common.domain.context.ResourceContextProvider
 import com.profiletailors.common.domain.context.ResourceContextType
 import com.profiletailors.common.domain.persistence.AtomicTransactionRunner
+import com.profiletailors.smp.authorization.application.WorkspaceMembershipGate
+import com.profiletailors.smp.authorization.domain.AuthorizationDeniedException
 import com.profiletailors.smp.publishing.domain.PublicationJobRepository
 import com.profiletailors.smp.publishing.domain.PublicationRepository
 import com.profiletailors.smp.publishing.domain.PublicationSchedulingPolicy
@@ -33,6 +35,11 @@ class RecurringScheduleHandlersTest {
     private val workspaceId = "workspace-1"
     private val principalId = UUID.randomUUID().toString()
     private val clock = Clock.fixed(Instant.parse("2026-08-27T12:00:00Z"), ZoneId.of("UTC"))
+    private val workspaceMembershipGate = mockk<WorkspaceMembershipGate>(relaxed = true)
+    private val publishingWorkspaceAccess = PublishingWorkspaceAccess(
+        FakeResourceProvider(workspaceId),
+        workspaceMembershipGate,
+    )
 
     @Test
     fun `update handler throws not found when schedule missing`() {
@@ -41,7 +48,7 @@ class RecurringScheduleHandlersTest {
 
         val handler = UpdateRecurringScheduleHandler(
             principalContextProvider = FakePrincipalProvider(principalId),
-            resourceContextProvider = FakeResourceProvider(workspaceId),
+            publishingWorkspaceAccess = publishingWorkspaceAccess,
             scheduleRepository = repo,
             clock = clock,
         )
@@ -58,7 +65,7 @@ class RecurringScheduleHandlersTest {
 
         val handler = DeleteRecurringScheduleHandler(
             principalContextProvider = FakePrincipalProvider(principalId),
-            resourceContextProvider = FakeResourceProvider(workspaceId),
+            publishingWorkspaceAccess = publishingWorkspaceAccess,
             scheduleRepository = repo,
         )
 
@@ -86,7 +93,7 @@ class RecurringScheduleHandlersTest {
 
         val handler = CreateRecurringScheduleHandler(
             principalContextProvider = FakePrincipalProvider(principalId),
-            resourceContextProvider = FakeResourceProvider(workspaceId),
+            publishingWorkspaceAccess = publishingWorkspaceAccess,
             scheduleRepository = repo,
             publicationRepository = pubRepo,
             publicationJobRepository = jobRepo,
@@ -147,7 +154,7 @@ class RecurringScheduleHandlersTest {
         coEvery { repo.findByWorkspace(workspaceId) } returns listOf(schedule)
 
         val handler = ListRecurringSchedulesHandler(
-            resourceContextProvider = FakeResourceProvider(workspaceId),
+            publishingWorkspaceAccess = publishingWorkspaceAccess,
             scheduleRepository = repo,
         )
 
@@ -155,6 +162,96 @@ class RecurringScheduleHandlersTest {
 
         assertEquals(1, response.schedules.size)
         assertEquals("recur-1", response.schedules[0].id)
+    }
+
+    @Test
+    fun `create handler denies non-member before reading template or writing schedule`() {
+        coEvery { workspaceMembershipGate.requireActiveMember(workspaceId) } throws AuthorizationDeniedException()
+        val scheduleRepository = mockk<RecurringScheduleRepository>(relaxed = true)
+        val publicationRepository = mockk<PublicationRepository>(relaxed = true)
+        val jobRepository = mockk<PublicationJobRepository>(relaxed = true)
+        val handler = CreateRecurringScheduleHandler(
+            principalContextProvider = FakePrincipalProvider(principalId),
+            publishingWorkspaceAccess = publishingWorkspaceAccess,
+            scheduleRepository = scheduleRepository,
+            publicationRepository = publicationRepository,
+            publicationJobRepository = jobRepository,
+            schedulingPolicy = mockk(relaxed = true),
+            transactionRunner = mockk<AtomicTransactionRunner>(relaxed = true),
+            clock = clock,
+        )
+
+        assertThrows(AuthorizationDeniedException::class.java) {
+            runBlocking {
+                handler.handle(
+                    CreateRecurringScheduleCommand(
+                        templatePostId = "private-template",
+                        recurrenceRule = RecurrenceRule(
+                            frequency = com.profiletailors.smp.publishing.domain.RecurrenceFrequency.DAILY,
+                            interval = 1,
+                            daysOfWeek = emptySet(),
+                            dayOfMonth = null,
+                            endDate = null,
+                            maxOccurrences = null,
+                        ),
+                        startsAt = Instant.parse("2026-09-10T10:00:00Z"),
+                    ),
+                )
+            }
+        }
+
+        coVerify(exactly = 0) { publicationRepository.findByWorkspaceAndId(any(), any()) }
+        coVerify(exactly = 0) { scheduleRepository.create(any()) }
+        coVerify(exactly = 0) { jobRepository.enqueue(any()) }
+    }
+
+    @Test
+    fun `list handler denies non-member before reading schedules`() {
+        coEvery { workspaceMembershipGate.requireActiveMember(workspaceId) } throws AuthorizationDeniedException()
+        val repository = mockk<RecurringScheduleRepository>(relaxed = true)
+        val handler = ListRecurringSchedulesHandler(publishingWorkspaceAccess, repository)
+
+        assertThrows(AuthorizationDeniedException::class.java) {
+            runBlocking { handler.handle(ListRecurringSchedulesQuery) }
+        }
+
+        coVerify(exactly = 0) { repository.findByWorkspace(any()) }
+    }
+
+    @Test
+    fun `update handler denies non-member before reading or changing schedule`() {
+        coEvery { workspaceMembershipGate.requireActiveMember(workspaceId) } throws AuthorizationDeniedException()
+        val repository = mockk<RecurringScheduleRepository>(relaxed = true)
+        val handler = UpdateRecurringScheduleHandler(
+            principalContextProvider = FakePrincipalProvider(principalId),
+            publishingWorkspaceAccess = publishingWorkspaceAccess,
+            scheduleRepository = repository,
+            clock = clock,
+        )
+
+        assertThrows(AuthorizationDeniedException::class.java) {
+            runBlocking { handler.handle(UpdateRecurringScheduleCommand(id = "private-schedule")) }
+        }
+
+        coVerify(exactly = 0) { repository.findByWorkspaceAndId(any(), any()) }
+        coVerify(exactly = 0) { repository.update(any()) }
+    }
+
+    @Test
+    fun `delete handler denies non-member before deleting schedule`() {
+        coEvery { workspaceMembershipGate.requireActiveMember(workspaceId) } throws AuthorizationDeniedException()
+        val repository = mockk<RecurringScheduleRepository>(relaxed = true)
+        val handler = DeleteRecurringScheduleHandler(
+            principalContextProvider = FakePrincipalProvider(principalId),
+            publishingWorkspaceAccess = publishingWorkspaceAccess,
+            scheduleRepository = repository,
+        )
+
+        assertThrows(AuthorizationDeniedException::class.java) {
+            runBlocking { handler.handle(DeleteRecurringScheduleCommand(id = "private-schedule")) }
+        }
+
+        coVerify(exactly = 0) { repository.delete(any(), any()) }
     }
 
     private class FakePrincipalProvider(private val id: String) : PrincipalContextProvider {

@@ -4,7 +4,6 @@ import com.profiletailors.common.domain.Service
 import com.profiletailors.common.domain.bus.command.CommandWithResultHandler
 import com.profiletailors.common.domain.bus.query.QueryHandler
 import com.profiletailors.common.domain.context.PrincipalContextProvider
-import com.profiletailors.common.domain.context.ResourceContextProvider
 import com.profiletailors.common.domain.persistence.AtomicTransactionRunner
 import com.profiletailors.smp.identity.application.AuthFeature
 import com.profiletailors.smp.identity.application.EmailVerificationPolicy
@@ -22,7 +21,6 @@ import com.profiletailors.smp.publishing.domain.RecurringSchedule
 import com.profiletailors.smp.publishing.domain.RecurringScheduleRepository
 import com.profiletailors.smp.publishing.domain.RecurringScheduleStatus
 import com.profiletailors.smp.publishing.domain.ScheduleMode
-import com.profiletailors.smp.tenancy.application.requireWorkspaceContext
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -71,7 +69,7 @@ data class RecurringScheduleResult(
 @Service
 class CreateRecurringScheduleHandler(
     private val principalContextProvider: PrincipalContextProvider,
-    private val resourceContextProvider: ResourceContextProvider,
+    private val publishingWorkspaceAccess: PublishingWorkspaceAccess,
     private val scheduleRepository: RecurringScheduleRepository,
     private val publicationRepository: PublicationRepository,
     private val publicationJobRepository: PublicationJobRepository,
@@ -83,8 +81,8 @@ class CreateRecurringScheduleHandler(
 ) : CommandWithResultHandler<CreateRecurringScheduleCommand, RecurringScheduleResult> {
     override suspend fun handle(command: CreateRecurringScheduleCommand): RecurringScheduleResult {
         val principal = principalContextProvider.require()
+        val workspaceId = publishingWorkspaceAccess.requireActiveWorkspace()
         requireEmailVerification(principal, principalIdentityLookup, emailVerificationPolicy, AuthFeature.SCHEDULE_POST)
-        val workspaceId = requireNotNull(resourceContextProvider.requireWorkspaceContext().workspaceId)
         val source = publicationRepository.findByWorkspaceAndId(workspaceId, command.templatePostId)
             ?: throw PublicationNotFoundException(command.templatePostId)
         require(source.status in setOf(PublicationStatus.PUBLISHED, PublicationStatus.SCHEDULED)) {
@@ -128,11 +126,11 @@ class CreateRecurringScheduleHandler(
 
 @Service
 class ListRecurringSchedulesHandler(
-    private val resourceContextProvider: ResourceContextProvider,
+    private val publishingWorkspaceAccess: PublishingWorkspaceAccess,
     private val scheduleRepository: RecurringScheduleRepository,
 ) : QueryHandler<ListRecurringSchedulesQuery, RecurringSchedulesResponse> {
     override suspend fun handle(query: ListRecurringSchedulesQuery): RecurringSchedulesResponse {
-        val workspaceId = requireNotNull(resourceContextProvider.requireWorkspaceContext().workspaceId)
+        val workspaceId = publishingWorkspaceAccess.requireActiveWorkspace()
         return RecurringSchedulesResponse(
             scheduleRepository.findByWorkspace(workspaceId).map(RecurringSchedule::toResult),
         )
@@ -142,7 +140,7 @@ class ListRecurringSchedulesHandler(
 @Service
 class UpdateRecurringScheduleHandler(
     private val principalContextProvider: PrincipalContextProvider,
-    private val resourceContextProvider: ResourceContextProvider,
+    private val publishingWorkspaceAccess: PublishingWorkspaceAccess,
     private val scheduleRepository: RecurringScheduleRepository,
     private val clock: Clock,
     private val principalIdentityLookup: PrincipalIdentityLookup = NoOpPrincipalIdentityLookup(),
@@ -150,8 +148,8 @@ class UpdateRecurringScheduleHandler(
 ) : CommandWithResultHandler<UpdateRecurringScheduleCommand, RecurringScheduleResult> {
     override suspend fun handle(command: UpdateRecurringScheduleCommand): RecurringScheduleResult {
         val principal = principalContextProvider.require()
+        val workspaceId = publishingWorkspaceAccess.requireActiveWorkspace()
         requireEmailVerification(principal, principalIdentityLookup, emailVerificationPolicy, AuthFeature.SCHEDULE_POST)
-        val workspaceId = requireNotNull(resourceContextProvider.requireWorkspaceContext().workspaceId)
         val current =
             scheduleRepository.findByWorkspaceAndId(workspaceId, command.id)
                 ?: throw RecurringScheduleNotFoundException(command.id)
@@ -178,19 +176,20 @@ class UpdateRecurringScheduleHandler(
 @Service
 class DeleteRecurringScheduleHandler(
     private val principalContextProvider: PrincipalContextProvider,
-    private val resourceContextProvider: ResourceContextProvider,
+    private val publishingWorkspaceAccess: PublishingWorkspaceAccess,
     private val scheduleRepository: RecurringScheduleRepository,
     private val principalIdentityLookup: PrincipalIdentityLookup = NoOpPrincipalIdentityLookup(),
     private val emailVerificationPolicy: EmailVerificationPolicy = permissiveEmailVerificationPolicy,
 ) : CommandWithResultHandler<DeleteRecurringScheduleCommand, Unit> {
     override suspend fun handle(command: DeleteRecurringScheduleCommand) {
+        val principal = principalContextProvider.require()
+        val workspaceId = publishingWorkspaceAccess.requireActiveWorkspace()
         requireEmailVerification(
-            principalContextProvider.require(),
+            principal,
             principalIdentityLookup,
             emailVerificationPolicy,
             AuthFeature.SCHEDULE_POST,
         )
-        val workspaceId = requireNotNull(resourceContextProvider.requireWorkspaceContext().workspaceId)
         if (!scheduleRepository.delete(workspaceId, command.id)) {
             throw RecurringScheduleNotFoundException(command.id)
         }

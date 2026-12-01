@@ -61,6 +61,7 @@ class SocialContentApplicationHandlersTest {
         grantedScopes = setOf("r_organization_social"),
     )
     private val contextProvider = FixedResourceContextProvider(workspace.value)
+    private val publishingWorkspaceAccess = allowingPublishingWorkspaceAccess(contextProvider)
 
     @Test
     fun `application handlers are Spring discoverable Mediator handlers`() {
@@ -92,7 +93,7 @@ class SocialContentApplicationHandlersTest {
                         membershipGate = mockk(relaxed = true),
                     ),
                     SocialContentPostQueryHandler(
-                        resourceContextProvider = contextProvider,
+                        publishingWorkspaceAccess = publishingWorkspaceAccess,
                         reader = RecordingReader(null),
                     ),
                     WorkspaceSocialContentCalendarQueryHandler(
@@ -175,7 +176,7 @@ class SocialContentApplicationHandlersTest {
     fun `post detail returns a post from the current workspace`() = runTest {
         val post = importedPost(workspace, actor, "post-1")
         val handler = SocialContentPostQueryHandler(
-            resourceContextProvider = contextProvider,
+            publishingWorkspaceAccess = publishingWorkspaceAccess,
             reader = RecordingReader(post),
         )
 
@@ -185,7 +186,7 @@ class SocialContentApplicationHandlersTest {
     @Test
     fun `post detail reports a typed not found error when the reader has no post`() = runTest {
         val handler = SocialContentPostQueryHandler(
-            resourceContextProvider = contextProvider,
+            publishingWorkspaceAccess = publishingWorkspaceAccess,
             reader = RecordingReader(null),
         )
 
@@ -201,13 +202,28 @@ class SocialContentApplicationHandlersTest {
         val foreignWorkspace = WorkspaceScope("workspace-2")
         val foreignActor = actor.copy(scope = foreignWorkspace)
         val handler = SocialContentPostQueryHandler(
-            resourceContextProvider = contextProvider,
+            publishingWorkspaceAccess = publishingWorkspaceAccess,
             reader = RecordingReader(importedPost(foreignWorkspace, foreignActor, "foreign-post")),
         )
 
         shouldThrow<SocialContentPostIsolationException> {
             handler.handle(SocialContentPostQuery("foreign-post"))
         }
+    }
+
+    @Test
+    fun `post detail denies non-member before reading imported posts`() = runTest {
+        val reader = RecordingReader(importedPost(workspace, actor, "post-1"))
+        val handler = SocialContentPostQueryHandler(
+            publishingWorkspaceAccess = PublishingWorkspaceAccess(contextProvider, denyingGate()),
+            reader = reader,
+        )
+
+        shouldThrow<AuthorizationDeniedException> {
+            handler.handle(SocialContentPostQuery("post-1"))
+        }
+
+        reader.postQueries shouldBe emptyList()
     }
 
     @Test
@@ -331,13 +347,17 @@ class SocialContentApplicationHandlersTest {
 
     private class RecordingReader(private val result: SocialPost?) : SocialContentReader {
         val queries = mutableListOf<SocialContentCalendarQuery>()
+        val postQueries = mutableListOf<Pair<WorkspaceScope, ExternalPostId>>()
 
         override suspend fun findImportedPosts(query: SocialContentCalendarQuery): SocialContentPage<SocialPost> {
             queries += query
             return SocialContentPage(emptyList(), null)
         }
 
-        override suspend fun findPost(scope: WorkspaceScope, externalPostId: ExternalPostId): SocialPost? = result
+        override suspend fun findPost(scope: WorkspaceScope, externalPostId: ExternalPostId): SocialPost? {
+            postQueries += scope to externalPostId
+            return result
+        }
     }
 
     private class RecordingBatchWriter(private val checkpointRepository: RecordingCheckpointRepository? = null) :

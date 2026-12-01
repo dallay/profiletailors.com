@@ -4,7 +4,6 @@ import com.profiletailors.common.domain.Service
 import com.profiletailors.common.domain.bus.command.CommandWithResultHandler
 import com.profiletailors.common.domain.bus.query.QueryHandler
 import com.profiletailors.common.domain.context.PrincipalContextProvider
-import com.profiletailors.common.domain.context.ResourceContextProvider
 import com.profiletailors.common.domain.persistence.AtomicTransactionRunner
 import com.profiletailors.smp.identity.application.AuthFeature
 import com.profiletailors.smp.identity.application.EmailVerificationPolicy
@@ -39,7 +38,6 @@ import com.profiletailors.smp.publishing.domain.SocialConnectionRepository
 import com.profiletailors.smp.publishing.domain.SocialConnectionStatus
 import com.profiletailors.smp.publishing.domain.SocialProvider
 import com.profiletailors.smp.publishing.domain.permissiveProviderCatalogPolicy
-import com.profiletailors.smp.tenancy.application.requireWorkspaceContext
 import java.time.Clock
 import java.util.UUID
 import com.profiletailors.smp.publishing.domain.CompleteProviderConnectionCommand as ProviderCompletion
@@ -50,7 +48,7 @@ data class PublishingMediaIntegrationSettings(val enabled: Boolean)
 @Service
 internal class InitiateProviderConnectionHandler(
     private val principalContextProvider: PrincipalContextProvider,
-    private val resourceContextProvider: ResourceContextProvider,
+    private val publishingWorkspaceAccess: PublishingWorkspaceAccess,
     private val oauthStateSigner: OAuthStateSigner,
     private val authorizationRegistry: com.profiletailors.smp.publishing.domain.ProviderAuthorizationRegistry,
     private val clock: Clock,
@@ -66,7 +64,7 @@ internal class InitiateProviderConnectionHandler(
             emailVerificationPolicy,
             AuthFeature.CONNECT_SOCIAL,
         )
-        val workspaceId = requireNotNull(resourceContextProvider.requireWorkspaceContext().workspaceId)
+        val workspaceId = publishingWorkspaceAccess.requireActiveWorkspace()
         providerCatalogPolicy.requireAvailable(command.provider, workspaceId)
         val builder = authorizationRegistry.builder(command.provider)
             ?: throw ProviderNotConfiguredException(command.provider)
@@ -103,7 +101,7 @@ internal class InitiateProviderConnectionHandler(
 @Service
 internal class InitiateLinkedInConnectionHandler(
     private val principalContextProvider: PrincipalContextProvider,
-    private val resourceContextProvider: ResourceContextProvider,
+    private val publishingWorkspaceAccess: PublishingWorkspaceAccess,
     private val oauthStateSigner: OAuthStateSigner,
     private val authorizationUrlBuilder: LinkedInAuthorizationUrlBuilder,
     private val clock: Clock,
@@ -120,7 +118,7 @@ internal class InitiateLinkedInConnectionHandler(
             AuthFeature.CONNECT_SOCIAL,
         )
 
-        val workspaceId = requireNotNull(resourceContextProvider.requireWorkspaceContext().workspaceId)
+        val workspaceId = publishingWorkspaceAccess.requireActiveWorkspace()
         providerCatalogPolicy.requireAvailable(SocialProvider.LINKEDIN, workspaceId)
         if (!authorizationUrlBuilder.isConfigured()) {
             throw ProviderNotConfiguredException(SocialProvider.LINKEDIN)
@@ -160,7 +158,7 @@ internal class InitiateLinkedInConnectionHandler(
 @Service
 internal class CompleteProviderConnectionHandler(
     private val principalContextProvider: PrincipalContextProvider,
-    private val resourceContextProvider: ResourceContextProvider,
+    private val publishingWorkspaceAccess: PublishingWorkspaceAccess,
     private val connectionRegistry: com.profiletailors.smp.publishing.domain.ProviderConnectionRegistry,
     private val oauthStateSigner: OAuthStateSigner,
     private val authorizationRegistry: com.profiletailors.smp.publishing.domain.ProviderAuthorizationRegistry,
@@ -185,7 +183,7 @@ internal class CompleteProviderConnectionHandler(
             emailVerificationPolicy,
             AuthFeature.CONNECT_SOCIAL,
         )
-        val workspaceId = requireNotNull(resourceContextProvider.requireWorkspaceContext().workspaceId)
+        val workspaceId = publishingWorkspaceAccess.requireActiveWorkspace()
         val payload = oauthStateSigner.verify(command.state)
         validateState(command, payload, workspaceId, principalCtx.principalId)
         val builder = authorizationRegistry.builder(command.provider)
@@ -291,7 +289,7 @@ internal class CompleteProviderConnectionHandler(
 @Service
 internal class CompleteLinkedInConnectionHandler(
     private val principalContextProvider: PrincipalContextProvider,
-    private val resourceContextProvider: ResourceContextProvider,
+    private val publishingWorkspaceAccess: PublishingWorkspaceAccess,
     private val socialConnectionProvider: SocialConnectionProvider,
     private val oauthStateSigner: OAuthStateSigner,
     private val authorizationUrlBuilder: LinkedInAuthorizationUrlBuilder,
@@ -312,8 +310,7 @@ internal class CompleteLinkedInConnectionHandler(
             emailVerificationPolicy,
             AuthFeature.CONNECT_SOCIAL,
         )
-        val resourceContext = resourceContextProvider.requireWorkspaceContext()
-        val workspaceId = requireNotNull(resourceContext.workspaceId)
+        val workspaceId = publishingWorkspaceAccess.requireActiveWorkspace()
         validateState(command, principalCtx.principalId, workspaceId)
         val providerResult = socialConnectionProvider.completeConnection(
             ProviderCompletion(
@@ -419,7 +416,7 @@ internal class CompleteLinkedInConnectionHandler(
 @Service
 internal class DisconnectProviderConnectionHandler(
     private val principalContextProvider: PrincipalContextProvider,
-    private val resourceContextProvider: ResourceContextProvider,
+    private val publishingWorkspaceAccess: PublishingWorkspaceAccess,
     private val socialConnectionRepository: SocialConnectionRepository,
     private val socialAccountRepository: SocialAccountRepository,
     private val credentialGateway: ProviderCredentialInvalidator,
@@ -439,7 +436,7 @@ internal class DisconnectProviderConnectionHandler(
 ) : CommandWithResultHandler<DisconnectProviderConnectionCommand, SocialConnectionResult> {
     override suspend fun handle(command: DisconnectProviderConnectionCommand): SocialConnectionResult {
         principalContextProvider.require()
-        val workspaceId = requireNotNull(resourceContextProvider.requireWorkspaceContext().workspaceId)
+        val workspaceId = publishingWorkspaceAccess.requireActiveWorkspace()
         val connection = socialConnectionRepository.findByWorkspaceAndId(workspaceId, command.connectionId)
         if (connection == null) {
             tombstoneRepository.findByWorkspaceAndConnection(workspaceId, command.connectionId)?.let { tombstone ->
@@ -507,11 +504,11 @@ internal class DisconnectProviderConnectionHandler(
 
 @Service
 internal class ListConnectedChannelsHandler(
-    private val resourceContextProvider: ResourceContextProvider,
+    private val publishingWorkspaceAccess: PublishingWorkspaceAccess,
     private val connectedSocialChannelReadRepository: ConnectedSocialChannelReadRepository,
 ) : QueryHandler<ListConnectedChannelsQuery, ConnectedChannelsResponse> {
     override suspend fun handle(query: ListConnectedChannelsQuery): ConnectedChannelsResponse {
-        val workspaceId = requireNotNull(resourceContextProvider.requireWorkspaceContext().workspaceId)
+        val workspaceId = publishingWorkspaceAccess.requireActiveWorkspace()
         val statuses = query.status?.let { setOf(it) } ?: SocialConnectionStatus.entries.toSet()
         val channels = connectedSocialChannelReadRepository
             .listByWorkspace(workspaceId = workspaceId, statuses = statuses)
