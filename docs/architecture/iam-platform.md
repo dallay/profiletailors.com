@@ -1,6 +1,6 @@
 # IAM Platform Architecture
 
-**Last Updated: 2026-11-16**
+**Last Updated: 2026-12-02**
 
 ## Overview
 
@@ -13,13 +13,26 @@ The architecture separates six concerns into bounded contexts: **who** the actor
 themselves (Credentials), **why** the system decided what it did (Governance), and **how** those
 concerns wire together (Platform). Each context follows hexagonal architecture with CQRS dispatch.
 
-Human browser authentication is migrating to Keycloak through the Spring Security BFF defined by
-[ADR-0035](adr/0035-keycloak-human-authentication-bff.md). One-time onboarding claims use the
-short-lived, non-authenticating pending session defined by
-[ADR-0039](adr/0039-keycloak-claim-by-token-onboarding.md). This migration does not change Profile
-Tailors' authority over local principal identity or authorization. The deployed realm, OTP behavior,
-callback routing, session-cookie behavior, and hard cutover remain unverified operational gates;
-local human authentication remains available before cutover.
+Human browser authentication and RBAC delegation target **Keycloak 26.8.2+** through the Spring
+Security WebFlux BFF defined by [ADR-0035](adr/0035-keycloak-human-authentication-bff.md),
+[ADR-0039](adr/0039-keycloak-claim-by-token-onboarding.md), and
+[ADR-0040](adr/0040-keycloak-first-platform-and-workspace-authorization.md):
+
+- **Platform RBAC:** `pt-admin` client roles (`PLATFORM_OWNER`, `PLATFORM_OPERATOR`, `SUPPORT_AGENT`,
+  `AUDITOR`) with `acr=2` and `fullScopeAllowed=false` are extracted into `PrincipalContext.platformRoles`
+  and mapped statically via `PLATFORM_ROLE_PERMISSIONS`.
+- **Workspace RBAC:** Keycloak Organizations + Organization Groups (`owners`, `admins`, `editors`,
+  `viewers`) mapped to `pt-app` client roles (`WORKSPACE_OWNER`, `WORKSPACE_ADMIN`, `WORKSPACE_EDITOR`,
+  `WORKSPACE_VIEWER`) via `oidc-organization-group-membership-mapper` (`addGroupRoleMappings=true`,
+  `fullScopeAllowed=false`) are extracted into `PrincipalContext.organizationRoles` keyed strictly by
+  immutable `workspaces.keycloak_org_id` and evaluated behind `WorkspaceAuthorizationDecider` via static
+  `WORKSPACE_ROLE_PERMISSIONS` + local `workspace_entitlements`.
+- **Revocation:** OIDC backchannel logout (`POST /logout/connect/back-channel/{registrationId}`)
+  invalidates active BFF `WebSession` entries.
+- **Local Authority Preserved:** Profile Tailors remains authoritative for business invariants
+  (`workspaces`, `workspace_entitlements`, last-owner protection, resource ownership, quotas, consent,
+  governance audit), simplified local `principals`/`external_identity_links`, and isolated MCP API-key
+  and MCP workspace-scoped OAuth paths.
 
 ---
 

@@ -76,7 +76,7 @@ spring:
             client-authentication-method: client_secret_basic
             authorization-grant-type: authorization_code
             redirect-uri: https://api.profiletailors.com/login/oauth2/code/pt-app
-            scope: openid,profile,email
+            scope: openid,profile,email,organization:*
           pt-admin:
             provider: keycloak
             client-id: pt-admin

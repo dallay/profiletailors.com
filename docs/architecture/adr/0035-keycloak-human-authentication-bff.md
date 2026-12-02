@@ -11,7 +11,7 @@
   - OpenSpec: [Keycloak human authentication](../../../.agents/sdd/changes/keycloak-human-authentication/proposal.md), [Human authentication contract](../../../.agents/sdd/changes/keycloak-human-authentication/specs/human-authentication/spec.md), [Technical design](../../../.agents/sdd/changes/keycloak-human-authentication/design.md)
   - C4: [Container model](../c4/02-container.md), [Component model](../c4/03-component.md)
   - Issues/PRs: None
-  - ADRs: [ADR-0039](./0039-keycloak-claim-by-token-onboarding.md)
+  - ADRs: [ADR-0039](./0039-keycloak-claim-by-token-onboarding.md), [ADR-0040](./0040-keycloak-first-platform-and-workspace-authorization.md) (partially amends Decision #4 for Platform and Workspace RBAC)
 
 ## Context
 

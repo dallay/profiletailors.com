@@ -100,6 +100,42 @@ class OperatorAccessResolverTest {
     }
 
     @Test
+    fun `resolves OIDC BFF platform roles from principal claims without querying database`() = runTest {
+        val principalId = UUID.fromString("00000000-0000-0000-0000-000000000004")
+
+        val access = resolver.resolve(
+            PrincipalContext(
+                principalId = "user-$principalId",
+                principalType = PrincipalType.USER,
+                subject = "oidc:admin-1",
+                authenticationMethod = "OIDC_BFF",
+                platformRoles = setOf("PLATFORM_OWNER", "AUDITOR", "UNKNOWN_ROLE"),
+            ),
+        )
+
+        assertEquals(principalId, access.principalId)
+        assertEquals(setOf(PlatformRole.PLATFORM_OWNER, PlatformRole.AUDITOR), access.roles)
+    }
+
+    @Test
+    fun `fails closed with empty roles for OIDC BFF principals lacking platform roles`() = runTest {
+        val principalId = UUID.fromString("00000000-0000-0000-0000-000000000005")
+
+        val access = resolver.resolve(
+            PrincipalContext(
+                principalId = "user-$principalId",
+                principalType = PrincipalType.USER,
+                subject = "oidc:app-user-1",
+                authenticationMethod = "OIDC_BFF",
+                platformRoles = emptySet(),
+            ),
+        )
+
+        assertEquals(principalId, access.principalId)
+        assertEquals(emptySet(), access.roles)
+    }
+
+    @Test
     fun `PLATFORM_OPERATOR has notifications read and manage permissions`() = runTest {
         val principalId = UUID.fromString("00000000-0000-0000-0000-000000000005")
         coEvery { roleAssignmentRepository.findActiveByPrincipalId(principalId) } returns listOf(

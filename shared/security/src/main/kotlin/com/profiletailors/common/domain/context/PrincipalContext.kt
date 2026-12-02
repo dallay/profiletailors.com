@@ -23,4 +23,6 @@ data class PrincipalContext(
     val authenticationMethod: String? = null,
     val issuedCredentialReference: String? = null,
     val attributes: Map<String, String> = emptyMap(),
+    val platformRoles: Set<String> = emptySet(),
+    val organizationRoles: Map<String, Set<String>> = emptyMap(),
 )

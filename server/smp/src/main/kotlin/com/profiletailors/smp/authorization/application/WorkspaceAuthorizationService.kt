@@ -8,6 +8,7 @@ import com.profiletailors.common.domain.context.ResourceContextProvider
 import com.profiletailors.smp.authorization.application.noop.NoOpDirectGrantResolver
 import com.profiletailors.smp.authorization.application.noop.NoOpEntitlementResolver
 import com.profiletailors.smp.authorization.application.noop.NoOpScopeResolver
+import com.profiletailors.smp.authorization.application.noop.NoOpWorkspaceKeycloakOrgIdResolver
 import com.profiletailors.smp.authorization.domain.AuthorizationDecision
 import com.profiletailors.smp.authorization.domain.AuthorizationDecisionResult
 import com.profiletailors.smp.authorization.domain.AuthorizationReasonCode
@@ -19,8 +20,11 @@ import com.profiletailors.smp.authorization.domain.PermissionKey
 import com.profiletailors.smp.authorization.domain.Role
 import com.profiletailors.smp.authorization.domain.ScopeResolver
 import com.profiletailors.smp.authorization.domain.WorkspaceAuthorizationDecider
+import com.profiletailors.smp.authorization.domain.WorkspaceKeycloakOrgIdResolver
 import com.profiletailors.smp.authorization.domain.WorkspaceMembershipResolver
 import com.profiletailors.smp.authorization.domain.WorkspaceMembershipRoleResolver
+import com.profiletailors.smp.authorization.domain.WorkspaceRole
+import com.profiletailors.smp.authorization.domain.effectivePermissions
 import java.time.Clock
 
 @Service
@@ -33,6 +37,7 @@ internal class WorkspaceAuthorizationService(
     private val scopeResolver: ScopeResolver = NoOpScopeResolver(),
     private val entitlementResolver: EntitlementResolver = NoOpEntitlementResolver(),
     private val clock: Clock = Clock.systemUTC(),
+    private val workspaceKeycloakOrgIdResolver: WorkspaceKeycloakOrgIdResolver = NoOpWorkspaceKeycloakOrgIdResolver(),
 ) : WorkspaceAuthorizationDecider {
     override suspend fun decide(
         requiredPermission: PermissionKey,
@@ -51,6 +56,14 @@ internal class WorkspaceAuthorizationService(
     ): AuthorizationDecisionResult {
         val principalContext = principalContextProvider.require()
         val resourceContext = resourceContextOverride ?: resourceContextProvider.require()
+        if (principalContext.authenticationMethod == OIDC_BFF_AUTHENTICATION_METHOD) {
+            return decideFromKeycloakOrganization(
+                principalContext = principalContext,
+                resourceContext = resourceContext,
+                requiredPermission = requiredPermission,
+                requiredEntitlementKey = requiredEntitlementKey,
+            )
+        }
         val membership = workspaceMembershipResolver.resolve(principalContext, resourceContext)
             ?.takeIf { it.isActive() }
             ?: return missingMembershipDecision()
@@ -73,6 +86,38 @@ internal class WorkspaceAuthorizationService(
             resourceContext = resourceContext,
             principalContext = principalContext,
         )
+    }
+
+    private suspend fun decideFromKeycloakOrganization(
+        principalContext: PrincipalContext,
+        resourceContext: ResourceContext,
+        requiredPermission: PermissionKey,
+        requiredEntitlementKey: String?,
+    ): AuthorizationDecisionResult {
+        val workspaceId = resourceContext.workspaceId?.takeIf(String::isNotBlank)
+            ?: return missingMembershipDecision()
+        val keycloakOrgId = workspaceKeycloakOrgIdResolver.resolve(workspaceId)
+            ?: return missingMembershipDecision()
+        val rawRoles = principalContext.organizationRoles[keycloakOrgId]
+            ?: return missingMembershipDecision()
+
+        val workspaceRoles = rawRoles
+            .mapNotNull { roleName -> WorkspaceRole.entries.firstOrNull { it.name == roleName } }
+            .toSet()
+        val roleKeys = workspaceRoles.mapTo(sortedSetOf()) { it.name }
+        val entitlements = entitlementResolver.resolve(resourceContext)
+        val entitlementSatisfied = requiredEntitlementKey == null ||
+            entitlements.any { entitlement -> entitlement.key == requiredEntitlementKey && entitlement.enabled }
+
+        return when {
+            !entitlementSatisfied -> decision(AuthorizationReasonCode.MISSING_ENTITLEMENT, roleKeys)
+            requiredPermission in workspaceRoles.effectivePermissions() -> decision(
+                reasonCode = AuthorizationReasonCode.ROLE_PERMISSION,
+                roleKeys = roleKeys,
+                authorizationDecision = AuthorizationDecision.ALLOW,
+            )
+            else -> decision(AuthorizationReasonCode.MISSING_PERMISSION, roleKeys)
+        }
     }
 
     private fun missingMembershipDecision(): AuthorizationDecisionResult = AuthorizationDecisionResult(
@@ -189,4 +234,8 @@ internal class WorkspaceAuthorizationService(
     )
 
     private data class TargetScopeContext(val targetResourceType: String, val targetResourceId: String)
+
+    private companion object {
+        const val OIDC_BFF_AUTHENTICATION_METHOD = "OIDC_BFF"
+    }
 }

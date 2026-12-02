@@ -8,6 +8,7 @@ import com.profiletailors.smp.authorization.domain.DirectGrantResolver
 import com.profiletailors.smp.authorization.domain.Entitlement
 import com.profiletailors.smp.authorization.domain.EntitlementResolver
 import com.profiletailors.smp.authorization.domain.ScopeResolver
+import com.profiletailors.smp.authorization.domain.WorkspaceKeycloakOrgIdResolver
 
 internal class NoOpDirectGrantResolver : DirectGrantResolver {
     override suspend fun resolve(
@@ -25,4 +26,8 @@ internal class NoOpScopeResolver : ScopeResolver {
 
 internal class NoOpEntitlementResolver : EntitlementResolver {
     override suspend fun resolve(resourceContext: ResourceContext): Set<Entitlement> = emptySet()
+}
+
+internal class NoOpWorkspaceKeycloakOrgIdResolver : WorkspaceKeycloakOrgIdResolver {
+    override suspend fun resolve(workspaceId: String): String? = null
 }

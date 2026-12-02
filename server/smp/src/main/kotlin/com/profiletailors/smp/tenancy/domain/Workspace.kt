@@ -11,6 +11,12 @@ enum class WorkspaceStatus {
 }
 
 @AggregateRoot
-data class Workspace(val id: String, val name: String, val status: WorkspaceStatus, val icon: String? = null) {
+data class Workspace(
+    val id: String,
+    val name: String,
+    val status: WorkspaceStatus,
+    val icon: String? = null,
+    val keycloakOrgId: String? = null,
+) {
     fun isOperational(): Boolean = status == WorkspaceStatus.ACTIVE
 }

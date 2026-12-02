@@ -79,7 +79,11 @@ class BffAbsoluteSessionExpiryWebFilter(
     }
 }
 
-class BffLoginSuccessHandler(publicAppUrl: String, adminPublicOrigin: String) : ServerAuthenticationSuccessHandler {
+class BffLoginSuccessHandler(
+    publicAppUrl: String,
+    adminPublicOrigin: String,
+    private val sessionRegistry: BffOidcSessionRegistry? = null,
+) : ServerAuthenticationSuccessHandler {
     private val appOrigin = appOwnedOrigin(publicAppUrl)
     private val adminOrigin = adminPublicOrigin.takeIf(String::isNotBlank)?.let(::appOwnedOrigin)
 
@@ -95,6 +99,17 @@ class BffLoginSuccessHandler(publicAppUrl: String, adminPublicOrigin: String) : 
             else -> throw IllegalArgumentException("Unsupported OIDC client registration: $clientId")
         }
         return exchange.session.flatMap { session ->
+            val resolvedUser = authentication.principal as? ResolvedOidcUser
+            val issuer = resolvedUser?.idToken?.issuer?.toString()
+            val subject = resolvedUser?.idToken?.subject
+            if (sessionRegistry != null && issuer != null && !subject.isNullOrBlank()) {
+                sessionRegistry.register(
+                    sessionId = session.id,
+                    issuer = issuer,
+                    subject = subject,
+                    sid = resolvedUser.idToken.getClaimAsString("sid"),
+                )
+            }
             val returnPath = session.attributes.remove(returnPathAttributeKey(clientId)) as? String
             val redirectLocation = safeReturnPath(returnPath)?.let(origin::resolve) ?: origin
             exchange.response.statusCode = HttpStatus.SEE_OTHER
