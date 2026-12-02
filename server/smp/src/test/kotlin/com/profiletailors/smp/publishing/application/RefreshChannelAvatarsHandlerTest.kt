@@ -145,7 +145,7 @@ class RefreshChannelAvatarsHandlerTest {
         }
 
         fun handler(): RefreshChannelAvatarsHandler = RefreshChannelAvatarsHandler(
-            resourceContextProvider = contexts,
+            publishingWorkspaceAccess = allowingPublishingWorkspaceAccess(contexts),
             socialAccountRepository = accounts,
             credentialResolver = resolver,
             avatarFetcher = fetcher,

@@ -2,7 +2,6 @@ package com.profiletailors.smp.publishing.application
 
 import com.profiletailors.common.domain.Service
 import com.profiletailors.common.domain.bus.command.CommandWithResultHandler
-import com.profiletailors.common.domain.context.ResourceContextProvider
 import com.profiletailors.smp.publishing.domain.ChannelEvent
 import com.profiletailors.smp.publishing.domain.ChannelEventPublisher
 import com.profiletailors.smp.publishing.domain.ChannelEventType
@@ -12,12 +11,11 @@ import com.profiletailors.smp.publishing.domain.RefreshAwareCredentialResolver
 import com.profiletailors.smp.publishing.domain.SocialAccount
 import com.profiletailors.smp.publishing.domain.SocialAccountRepository
 import com.profiletailors.smp.publishing.domain.SocialProvider
-import com.profiletailors.smp.tenancy.application.requireWorkspaceContext
 import java.time.Clock
 
 @Service
 internal class RefreshChannelAvatarsHandler(
-    private val resourceContextProvider: ResourceContextProvider,
+    private val publishingWorkspaceAccess: PublishingWorkspaceAccess,
     private val socialAccountRepository: SocialAccountRepository,
     private val credentialResolver: RefreshAwareCredentialResolver,
     private val avatarFetcher: LinkedInAvatarFetcher,
@@ -25,7 +23,7 @@ internal class RefreshChannelAvatarsHandler(
     private val clock: Clock,
 ) : CommandWithResultHandler<RefreshChannelAvatarsCommand, RefreshChannelAvatarsResult> {
     override suspend fun handle(command: RefreshChannelAvatarsCommand): RefreshChannelAvatarsResult {
-        val workspaceId = requireNotNull(resourceContextProvider.requireWorkspaceContext().workspaceId)
+        val workspaceId = publishingWorkspaceAccess.requireActiveWorkspace()
         val refreshed = mutableListOf<String>()
         val skipped = mutableListOf<String>()
         val failed = mutableListOf<String>()

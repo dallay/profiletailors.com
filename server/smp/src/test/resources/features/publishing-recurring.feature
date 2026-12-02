@@ -56,3 +56,23 @@ Feature: Recurring publication schedules
     Then the recurring response status should be "paused"
     When the client resumes the recurring schedule
     Then the recurring response status should be "active"
+
+  Scenario: Non-member cannot list recurring schedules from another workspace
+    Given a workspace without membership exists
+    When the non-member lists recurring schedules in workspace "10000000-0000-4000-8000-000000000002"
+    Then the publishing response status should be 403
+
+  Scenario: Non-member cannot create a recurring schedule in another workspace
+    Given a workspace without membership exists
+    When the non-member creates a recurring schedule in workspace "10000000-0000-4000-8000-000000000002"
+    Then the publishing response status should be 403
+
+  Scenario: Non-member cannot update a recurring schedule in another workspace
+    Given a workspace without membership exists
+    When the non-member updates recurring schedule "10000000-0000-4000-8000-000000000022" in workspace "10000000-0000-4000-8000-000000000002"
+    Then the publishing response status should be 403
+
+  Scenario: Non-member cannot delete a recurring schedule in another workspace
+    Given a workspace without membership exists
+    When the non-member deletes recurring schedule "10000000-0000-4000-8000-000000000022" in workspace "10000000-0000-4000-8000-000000000002"
+    Then the publishing response status should be 403

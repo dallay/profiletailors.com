@@ -18,6 +18,7 @@ import com.profiletailors.smp.publishing.application.CompleteLinkedInConnectionH
 import com.profiletailors.smp.publishing.application.CreatePublicationBatchCommand
 import com.profiletailors.smp.publishing.application.CreatePublicationBatchHandler
 import com.profiletailors.smp.publishing.application.PublishingMediaIntegrationSettings
+import com.profiletailors.smp.publishing.application.allowingPublishingWorkspaceAccess
 import com.profiletailors.smp.publishing.domain.ChannelEvent
 import com.profiletailors.smp.publishing.domain.ChannelEventPublisher
 import com.profiletailors.smp.publishing.domain.CompleteProviderConnectionCommand
@@ -167,7 +168,7 @@ class PublishingHandlersTransactionPostgresIntegrationTest : PublicationTransact
         val eventPublisher = CapturingChannelEventPublisher()
         val handler = CompleteLinkedInConnectionHandler(
             principalContextProvider = FixedPrincipalContextProvider(),
-            resourceContextProvider = FixedResourceContextProvider(),
+            publishingWorkspaceAccess = allowingPublishingWorkspaceAccess(FixedResourceContextProvider()),
             socialConnectionProvider = FakeSocialConnectionProvider(),
             oauthStateSigner = FixedOAuthStateSigner(),
             authorizationUrlBuilder = AllowlistedAuthorizationUrlBuilder(),

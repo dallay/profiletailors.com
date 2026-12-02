@@ -72,3 +72,18 @@ Feature: Bulk scheduling
     Given LinkedIn row with media APPLICATION/PDF url "https://example.com/a.pdf"
     When validate is called
     Then row MUST be VALID
+
+  Scenario: Non-member cannot validate bulk content in another workspace
+    Given workspace "10000000-0000-4000-8000-000000000002" exists
+    When a non-member validates bulk content in workspace "10000000-0000-4000-8000-000000000002"
+    Then bulk response MUST return 403
+
+  Scenario: Non-member cannot schedule content in another workspace
+    Given workspace "10000000-0000-4000-8000-000000000002" has an active LinkedIn publishing account
+    When a non-member schedules bulk content in workspace "10000000-0000-4000-8000-000000000002"
+    Then bulk response MUST return 403
+
+  Scenario: Non-member cannot read another workspace's bulk job rows
+    Given workspace "10000000-0000-4000-8000-000000000002" has bulk job "57b8d129-9cfd-5322-9c27-3c2edf5dae02" with private row content
+    When a non-member reads bulk job "57b8d129-9cfd-5322-9c27-3c2edf5dae02" in workspace "10000000-0000-4000-8000-000000000002"
+    Then bulk response MUST return 403 without private row content

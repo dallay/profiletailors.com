@@ -25,6 +25,12 @@ Feature: LinkedIn Company Page community inbox read contracts
     When the client requests social-content post detail for "post-1" in workspace "10000000-0000-4000-8000-000000000001"
     Then the social-content response status should be 404
 
+  Scenario: Non-member cannot read a post in another workspace
+    Given the social-content BDD state is reset
+    And an imported LinkedIn Page post exists in workspace "10000000-0000-4000-8000-000000000002"
+    When the client requests social-content post detail for "post-1" in workspace "10000000-0000-4000-8000-000000000002"
+    Then the social-content response status should be 403
+
   Scenario Outline: Invalid calendar input is rejected before the reader
     Given the social-content BDD state is reset
     When the client requests social-content calendar from "<from>" to "<to>" with limit <limit>

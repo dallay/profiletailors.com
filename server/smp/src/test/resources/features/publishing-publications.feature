@@ -67,3 +67,38 @@ Feature: Publications management
     When the client lists publications
     Then the publishing response status should be 200
     And the response should contain 2 publications
+
+  Scenario: Non-member cannot create a publication in another workspace
+    Given workspace "10000000-0000-4000-8000-000000000002" has a connected LinkedIn account for a non-member
+    When the non-member creates a publication in workspace "10000000-0000-4000-8000-000000000002"
+    Then the publishing response status should be 403
+
+  Scenario: Non-member cannot edit a publication in another workspace
+    Given workspace "10000000-0000-4000-8000-000000000002" has a connected LinkedIn account for a non-member
+    And the non-member workspace has a "draft" publication
+    When the non-member edits the publication in workspace "10000000-0000-4000-8000-000000000002"
+    Then the publishing response status should be 403
+
+  Scenario: Non-member cannot delete a publication in another workspace
+    Given workspace "10000000-0000-4000-8000-000000000002" has a connected LinkedIn account for a non-member
+    And the non-member workspace has a "draft" publication
+    When the non-member deletes the publication in workspace "10000000-0000-4000-8000-000000000002"
+    Then the publishing response status should be 403
+
+  Scenario: Non-member cannot cancel a publication in another workspace
+    Given workspace "10000000-0000-4000-8000-000000000002" has a connected LinkedIn account for a non-member
+    And the non-member workspace has a "scheduled" publication
+    When the non-member cancels the publication in workspace "10000000-0000-4000-8000-000000000002"
+    Then the publishing response status should be 403
+
+  Scenario: Non-member cannot retry a publication in another workspace
+    Given workspace "10000000-0000-4000-8000-000000000002" has a connected LinkedIn account for a non-member
+    And the non-member workspace has a "failed" publication
+    When the non-member retries the publication in workspace "10000000-0000-4000-8000-000000000002"
+    Then the publishing response status should be 403
+
+  Scenario: Non-member cannot reschedule a publication in another workspace
+    Given workspace "10000000-0000-4000-8000-000000000002" has a connected LinkedIn account for a non-member
+    And the non-member workspace has a "scheduled" publication
+    When the non-member reschedules the publication in workspace "10000000-0000-4000-8000-000000000002"
+    Then the publishing response status should be 403

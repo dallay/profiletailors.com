@@ -195,6 +195,64 @@ class RecurringPublishingBddSteps {
             .returnResult()
     }
 
+    @When("the non-member lists recurring schedules in workspace {string}")
+    fun whenNonMemberListsRecurringSchedules(workspaceId: String) {
+        RecurringPublishingState.latestPublishingResponse = webTestClient.get()
+            .uri("/api/v1/workspaces/$workspaceId/recurring")
+            .header(HttpHeaders.AUTHORIZATION, BddDatabaseSupport.USER_BEARER)
+            .header(BddDatabaseSupport.WORKSPACE_HEADER, workspaceId)
+            .exchange()
+            .expectBody()
+            .returnResult()
+    }
+
+    @When("the non-member creates a recurring schedule in workspace {string}")
+    fun whenNonMemberCreatesRecurringSchedule(workspaceId: String) {
+        val body = objectMapper.writeValueAsString(
+            mapOf(
+                "templatePostId" to "f27cd516-72e0-5766-8b49-00beb6fc78c2",
+                "frequency" to "daily",
+                "interval" to 1,
+                "startsAt" to Instant.now().plus(java.time.Duration.ofHours(1)).toString(),
+                "endDate" to java.time.LocalDate.now().plusDays(3).toString(),
+                "timezone" to "UTC",
+            ),
+        )
+        RecurringPublishingState.latestPublishingResponse = webTestClient.post()
+            .uri("/api/v1/workspaces/$workspaceId/recurring")
+            .header(HttpHeaders.AUTHORIZATION, BddDatabaseSupport.USER_BEARER)
+            .header(BddDatabaseSupport.WORKSPACE_HEADER, workspaceId)
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(body)
+            .exchange()
+            .expectBody()
+            .returnResult()
+    }
+
+    @When("the non-member updates recurring schedule {string} in workspace {string}")
+    fun whenNonMemberUpdatesRecurringSchedule(scheduleId: String, workspaceId: String) {
+        RecurringPublishingState.latestPublishingResponse = webTestClient.patch()
+            .uri("/api/v1/workspaces/$workspaceId/recurring/$scheduleId")
+            .header(HttpHeaders.AUTHORIZATION, BddDatabaseSupport.USER_BEARER)
+            .header(BddDatabaseSupport.WORKSPACE_HEADER, workspaceId)
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(objectMapper.writeValueAsString(mapOf("status" to "paused")))
+            .exchange()
+            .expectBody()
+            .returnResult()
+    }
+
+    @When("the non-member deletes recurring schedule {string} in workspace {string}")
+    fun whenNonMemberDeletesRecurringSchedule(scheduleId: String, workspaceId: String) {
+        RecurringPublishingState.latestPublishingResponse = webTestClient.delete()
+            .uri("/api/v1/workspaces/$workspaceId/recurring/$scheduleId")
+            .header(HttpHeaders.AUTHORIZATION, BddDatabaseSupport.USER_BEARER)
+            .header(BddDatabaseSupport.WORKSPACE_HEADER, workspaceId)
+            .exchange()
+            .expectBody()
+            .returnResult()
+    }
+
     @Then("the recurring response should contain a schedule id")
     fun thenRecurringResponseShouldContainScheduleId() {
         assertTrue(RecurringPublishingState.responseBodyText().contains("\"id\":"))

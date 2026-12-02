@@ -10,6 +10,7 @@ import kotlinx.coroutines.reactor.awaitSingle
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.springframework.beans.factory.annotation.Autowired
@@ -192,6 +193,20 @@ class BulkBddSteps {
     @Given("workspace {string} exists")
     fun givenWorkspaceExists(id: String) = runBlocking { bddDatabaseSupport.seedWorkspace(id) }
 
+    @Given("workspace {string} has an active LinkedIn publishing account")
+    fun givenWorkspaceHasActiveLinkedInAccount(workspaceId: String) = runBlocking {
+        bddDatabaseSupport.seedWorkspace(workspaceId)
+        bddDatabaseSupport.ensureSocialAccount(
+            accountId = "845df9fa-72ae-56ad-b729-fbabc7475ce7",
+            connectionId = "32776889-f29b-5aa2-a064-70cd6b6a0b91",
+            workspaceId = workspaceId,
+            provider = "LINKEDIN",
+            providerAccountId = "linkedin-bulk-non-member",
+            accountKind = "PERSONAL_PROFILE",
+            displayName = "Non-member target account",
+        )
+    }
+
     @Given("user {string} with emailStatus VERIFIED in workspace {string} with token {string}")
     fun givenUserVerified(user: String, workspace: String, token: String) = runBlocking {
         bddDatabaseSupport.seedJwtAuthenticatedUserWithWorkspace(emailStatus = "VERIFIED")
@@ -366,6 +381,74 @@ class BulkBddSteps {
     @Then("it MUST return 404")
     fun thenReturn404() {
         assertEquals(404, latestBulkResponse?.status?.value())
+    }
+
+    @Given("workspace {string} has bulk job {string} with private row content")
+    fun givenWorkspaceHasBulkJobWithPrivateRow(workspaceId: String, jobId: String) = runBlocking {
+        bddDatabaseSupport.seedWorkspace(workspaceId)
+        databaseClient.sql(
+            "INSERT INTO bulk_import_jobs (id, workspace_id, principal_id, idempotency_key, status, total_rows, " +
+                "scheduled_count, failed_count, csv_hash, created_at, updated_at) " +
+                "VALUES (:id, :workspaceId, :principalId, :key, 'SCHEDULED', 1, 1, 0, :hash, NOW(), NOW())",
+        )
+            .bind("id", UUID.fromString(jobId))
+            .bind("workspaceId", UUID.fromString(workspaceId))
+            .bind("principalId", UUID.fromString(BddDatabaseSupport.PRINCIPAL_ID))
+            .bind("key", "a".repeat(64))
+            .bind("hash", "hash-$jobId")
+            .fetch()
+            .rowsUpdated()
+            .awaitSingle()
+        databaseClient.sql(
+            "INSERT INTO bulk_import_rows " +
+                "(id, job_id, row_index, status, errors, body_text, has_conflict, created_at) " +
+                "VALUES (:id, :jobId, 0, 'SCHEDULED', '[]', :bodyText, false, NOW())",
+        )
+            .bind("id", UUID.fromString("a3431f10-83b6-55c2-993f-880dcf2ee7ee"))
+            .bind("jobId", UUID.fromString(jobId))
+            .bind("bodyText", "Private non-member publication content")
+            .fetch()
+            .rowsUpdated()
+            .awaitSingle()
+    }
+
+    @When("a non-member validates bulk content in workspace {string}")
+    fun whenNonMemberValidatesBulkContent(workspaceId: String) {
+        postBulkValidate(
+            workspaceId,
+            "bodyText,scheduledFor,timezone,media_urls,hashtags\nPrivate,2099-06-15T10:00:00Z,UTC,,",
+            workspaceId,
+        )
+    }
+
+    @When("a non-member schedules bulk content in workspace {string}")
+    fun whenNonMemberSchedulesBulkContent(workspaceId: String) {
+        postBulkSchedule(
+            workspaceId,
+            "bodyText,scheduledFor,timezone,media_urls,hashtags\nPrivate,2099-06-15T10:00:00Z,UTC,,",
+            workspaceId,
+        )
+    }
+
+    @When("a non-member reads bulk job {string} in workspace {string}")
+    fun whenNonMemberReadsBulkJob(jobId: String, workspaceId: String) {
+        latestBulkResponse = webTestClient.get().uri("${bulkBase(workspaceId)}/jobs/$jobId")
+            .header(HttpHeaders.AUTHORIZATION, BddDatabaseSupport.USER_BEARER)
+            .header(HttpHeaders.ACCEPT, BddDatabaseSupport.API_VERSION_MEDIA_TYPE)
+            .header(BddDatabaseSupport.WORKSPACE_HEADER, workspaceId)
+            .exchange().expectBody().returnResult()
+    }
+
+    @Then("bulk response MUST return 403")
+    fun thenBulkResponseMustReturn403() {
+        assertEquals(403, latestBulkResponse?.status?.value())
+    }
+
+    @Then("bulk response MUST return 403 without private row content")
+    fun thenBulkResponseMustReturn403WithoutPrivateRowContent() {
+        val body = String(latestBulkResponse?.responseBody ?: ByteArray(0))
+        assertEquals(403, latestBulkResponse?.status?.value(), body)
+        assertFalse(body.contains("Private non-member publication content"), body)
     }
 
     @Given("CSV with 2 rows plus 1 blank line")

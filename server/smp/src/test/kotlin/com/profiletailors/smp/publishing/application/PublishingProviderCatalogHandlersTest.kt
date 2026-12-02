@@ -98,7 +98,7 @@ class PublishingProviderCatalogHandlersTest {
     fun `oauth initiation re-evaluates a now locked provider before generating state`() = runTest {
         val handler = InitiateLinkedInConnectionHandler(
             principalContextProvider = principalContextProvider(),
-            resourceContextProvider = workspaceContextProvider(),
+            publishingWorkspaceAccess = allowingPublishingWorkspaceAccess(workspaceContextProvider()),
             oauthStateSigner = object : OAuthStateSigner {
                 override fun sign(payload: LinkedInOAuthStatePayload): String = "signed-state"
 

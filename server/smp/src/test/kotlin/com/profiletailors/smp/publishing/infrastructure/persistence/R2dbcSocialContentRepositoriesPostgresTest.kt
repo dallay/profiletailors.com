@@ -98,6 +98,60 @@ class R2dbcSocialContentRepositoriesPostgresTest : PostgresDatabaseTestBase() {
     }
 
     @Test
+    fun `findPost returns persisted post with all domain fields`() = runTest {
+        val post = samplePost("linkedin-detail-1").copy(
+            lastModifiedAt = Instant.parse("2026-08-01T11:00:00Z"),
+            origin = PostOrigin.PROFILETAILORS,
+            localPublicationId = "00000000-0000-0000-0000-0000000004b1",
+            lifecycle = PostLifecycle.TOMBSTONED,
+        )
+        repository.upsert(post)
+
+        val loaded = repository.findPost(post.scope, post.externalPostId)
+
+        assertEquals(post, loaded)
+    }
+
+    @Test
+    fun `findPost does not return posts from another workspace or unknown posts`() = runTest {
+        val foreignScope = WorkspaceScope("00000000-0000-0000-0000-0000000004a1")
+        databaseClient.sql(
+            """
+            INSERT INTO workspaces (id, name, status, icon)
+            VALUES (:workspaceId, 'Workspace 2', 'ACTIVE', NULL)
+            """.trimIndent(),
+        )
+            .bind("workspaceId", UUID.fromString(foreignScope.value))
+            .fetch()
+            .rowsUpdated()
+            .awaitSingle()
+        seedSocialAccount(
+            accountId = "00000000-0000-0000-0000-00000000048b",
+            connectionId = "00000000-0000-0000-0000-000000000495",
+            providerAccountId = "linkedin-account-3",
+            displayName = "Foreign workspace actor",
+            workspaceId = foreignScope.value,
+        )
+        val foreignPost = samplePost("linkedin-detail-shared").copy(
+            scope = foreignScope,
+            actorId = "00000000-0000-0000-0000-00000000048b",
+        )
+        repository.upsert(foreignPost)
+
+        val foreignPostResult = repository.findPost(
+            WorkspaceScope("00000000-0000-0000-0000-00000000049d"),
+            foreignPost.externalPostId,
+        )
+        val unknownPostResult = repository.findPost(
+            WorkspaceScope("00000000-0000-0000-0000-00000000049d"),
+            ExternalPostId("linkedin-detail-unknown"),
+        )
+
+        assertNull(foreignPostResult)
+        assertNull(unknownPostResult)
+    }
+
+    @Test
     fun `tombstoneMissing marks unseen posts as tombstoned`() = runTest {
         repository.upsert(samplePost("linkedin-post-seen-1"))
         repository.upsert(samplePost("linkedin-post-seen-2"))
@@ -479,18 +533,20 @@ class R2dbcSocialContentRepositoriesPostgresTest : PostgresDatabaseTestBase() {
         connectionId: String,
         providerAccountId: String,
         displayName: String,
+        workspaceId: String = "00000000-0000-0000-0000-00000000049d",
     ) {
         databaseClient.sql(
             """
             INSERT INTO social_connections (
                 id, workspace_id, provider, provider_connection_ref, status, credential_reference
             ) VALUES (
-                :connectionId, '00000000-0000-0000-0000-00000000049d', 'LINKEDIN', :connectionRef,
+                :connectionId, :workspaceId, 'LINKEDIN', :connectionRef,
                 'ACTIVE', '00000000-0000-0000-0000-000000000000'
             )
             """.trimIndent(),
         )
             .bind("connectionId", UUID.fromString(connectionId))
+            .bind("workspaceId", UUID.fromString(workspaceId))
             .bind("connectionRef", "linkedin-conn-$connectionId")
             .fetch()
             .rowsUpdated()
@@ -501,13 +557,14 @@ class R2dbcSocialContentRepositoriesPostgresTest : PostgresDatabaseTestBase() {
                 id, social_connection_id, workspace_id, provider, provider_account_id,
                 account_type, display_name, status
             ) VALUES (
-                :accountId, :connectionId, '00000000-0000-0000-0000-00000000049d', 'LINKEDIN',
+                :accountId, :connectionId, :workspaceId, 'LINKEDIN',
                 :providerAccountId, 'PERSONAL_PROFILE', :displayName, 'ACTIVE'
             )
             """.trimIndent(),
         )
             .bind("accountId", UUID.fromString(accountId))
             .bind("connectionId", UUID.fromString(connectionId))
+            .bind("workspaceId", UUID.fromString(workspaceId))
             .bind("providerAccountId", providerAccountId)
             .bind("displayName", displayName)
             .fetch()

@@ -3,7 +3,6 @@ package com.profiletailors.smp.publishing.application
 import com.profiletailors.common.domain.Service
 import com.profiletailors.common.domain.bus.command.CommandWithResultHandler
 import com.profiletailors.common.domain.context.PrincipalContextProvider
-import com.profiletailors.common.domain.context.ResourceContextProvider
 import com.profiletailors.common.domain.persistence.AtomicTransactionRunner
 import com.profiletailors.smp.identity.application.AuthFeature
 import com.profiletailors.smp.identity.application.EmailVerificationPolicy
@@ -34,7 +33,6 @@ import com.profiletailors.smp.publishing.domain.PublicationStatus
 import com.profiletailors.smp.publishing.domain.ScheduleMode
 import com.profiletailors.smp.publishing.domain.SocialAccount
 import com.profiletailors.smp.publishing.domain.SocialAccountRepository
-import com.profiletailors.smp.tenancy.application.requireWorkspaceContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Clock
 import java.time.Instant
@@ -49,7 +47,7 @@ import java.util.UUID
 @Service
 internal class CreatePublicationHandler(
     private val principalContextProvider: PrincipalContextProvider,
-    private val resourceContextProvider: ResourceContextProvider,
+    private val publishingWorkspaceAccess: PublishingWorkspaceAccess,
     private val socialAccountRepository: SocialAccountRepository,
     private val publicationRepository: PublicationRepository,
     private val publicationAssetRepository: PublicationAssetRepository,
@@ -89,8 +87,7 @@ internal class CreatePublicationHandler(
                 AuthFeature.SCHEDULE_POST,
             )
         }
-        val resourceContext = resourceContextProvider.requireWorkspaceContext()
-        val workspaceId = requireNotNull(resourceContext.workspaceId)
+        val workspaceId = publishingWorkspaceAccess.requireActiveWorkspace()
         val socialAccount = requireSocialAccount(workspaceId, command.socialAccountId)
 
         // Resolve assets through the media context when the integration is enabled,

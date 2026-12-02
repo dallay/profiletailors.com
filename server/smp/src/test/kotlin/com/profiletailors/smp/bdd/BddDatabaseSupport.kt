@@ -942,6 +942,7 @@ class BddDatabaseSupport(
         socialAccountId: String,
         title: String?,
         bodyText: String?,
+        workspaceId: String = WORKSPACE_ID,
     ) {
         databaseClient.sql(
             """
@@ -954,7 +955,7 @@ class BddDatabaseSupport(
             """.trimIndent(),
         )
             .bind("id", UUID.fromString(publicationId))
-            .bind("workspaceId", UUID.fromString(WORKSPACE_ID))
+            .bind("workspaceId", UUID.fromString(workspaceId))
             .bind("authorPrincipalId", UUID.fromString(PRINCIPAL_ID))
             .bind("socialAccountId", UUID.fromString(socialAccountId))
             .let { spec ->
@@ -983,6 +984,7 @@ class BddDatabaseSupport(
         scheduledFor: Instant,
         title: String?,
         bodyText: String?,
+        workspaceId: String = WORKSPACE_ID,
     ) {
         databaseClient.sql(
             """
@@ -995,7 +997,7 @@ class BddDatabaseSupport(
             """.trimIndent(),
         )
             .bind("id", UUID.fromString(publicationId))
-            .bind("workspaceId", UUID.fromString(WORKSPACE_ID))
+            .bind("workspaceId", UUID.fromString(workspaceId))
             .bind("authorPrincipalId", UUID.fromString(PRINCIPAL_ID))
             .bind("socialAccountId", UUID.fromString(socialAccountId))
             .bind("scheduledFor", scheduledFor)
@@ -1089,7 +1091,11 @@ class BddDatabaseSupport(
      * Seeds a [publications] row in **FAILED** status with NOW schedule mode and a
      * populated `failed_at` / `last_error_code`.
      */
-    suspend fun seedFailedPublication(publicationId: String, socialAccountId: String) {
+    suspend fun seedFailedPublication(
+        publicationId: String,
+        socialAccountId: String,
+        workspaceId: String = WORKSPACE_ID,
+    ) {
         databaseClient.sql(
             """
             INSERT INTO publications (id, workspace_id, author_principal_id, provider, social_account_id,
@@ -1103,7 +1109,7 @@ class BddDatabaseSupport(
             """.trimIndent(),
         )
             .bind("id", UUID.fromString(publicationId))
-            .bind("workspaceId", UUID.fromString(WORKSPACE_ID))
+            .bind("workspaceId", UUID.fromString(workspaceId))
             .bind("authorPrincipalId", UUID.fromString(PRINCIPAL_ID))
             .bind("socialAccountId", UUID.fromString(socialAccountId))
             .bind("failedAt", Instant.now().minusSeconds(60))

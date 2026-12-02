@@ -9,6 +9,8 @@ import com.profiletailors.common.domain.context.ResourceContext
 import com.profiletailors.common.domain.context.ResourceContextProvider
 import com.profiletailors.common.domain.context.ResourceContextType
 import com.profiletailors.common.domain.persistence.AtomicTransactionRunner
+import com.profiletailors.smp.authorization.application.WorkspaceMembershipGate
+import com.profiletailors.smp.authorization.domain.AuthorizationDeniedException
 import com.profiletailors.smp.media.application.MediaServiceUnavailableException
 import com.profiletailors.smp.publishing.domain.BulkImportJob
 import com.profiletailors.smp.publishing.domain.BulkImportJobRepository
@@ -22,7 +24,11 @@ import com.profiletailors.smp.publishing.domain.SocialConnectionStatus
 import com.profiletailors.smp.publishing.domain.SocialProvider
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.spyk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -39,6 +45,8 @@ class BulkPublishingHandlersTest {
         )
     private val principalContextProvider = mockk<PrincipalContextProvider>(relaxed = true)
     private val resourceContextProvider = mockk<ResourceContextProvider>(relaxed = true)
+    private val workspaceMembershipGate = mockk<WorkspaceMembershipGate>(relaxed = true)
+    private val publishingWorkspaceAccess = PublishingWorkspaceAccess(resourceContextProvider, workspaceMembershipGate)
     private val bulkImportJobRepository = mockk<BulkImportJobRepository>(relaxed = true)
     private val publicationCreationService = mockk<PublicationCreationService>(relaxed = true)
     private val socialAccountRepository = mockk<SocialAccountRepository>(relaxed = true)
@@ -49,7 +57,7 @@ class BulkPublishingHandlersTest {
 
     private val scheduleHandler = ScheduleBulkHandler(
         principalContextProvider,
-        resourceContextProvider,
+        publishingWorkspaceAccess,
         validationPipeline,
         bulkImportJobRepository,
         publicationCreationService,
@@ -60,12 +68,75 @@ class BulkPublishingHandlersTest {
 
     @Test
     fun `validate handler returns per-row errors no persistence`() = runTest {
-        val handler = ValidateBulkHandler(validationPipeline)
+        val handler = ValidateBulkHandler(validationPipeline, workspaceMembershipGate)
         val csv = "bodyText,scheduledFor,timezone,media_urls,hashtags\nHello,2026-02-01T12:00:00Z,UTC,,tag\n,not-a-date,UTC,,tag"
         val result = handler.handle(ValidateBulkCommand(workspaceId = "ws-1", csvText = csv))
         result.rows.size shouldBe 2
         result.rows[0].status shouldBe "VALID"
         result.rows[1].status shouldBe "INVALID"
+    }
+
+    @Test
+    fun `validate handler requires active membership before validation`() = runTest {
+        val workspaceId = "ws-denied"
+        coEvery { workspaceMembershipGate.requireActiveMember(workspaceId) } throws AuthorizationDeniedException()
+
+        val handler = ValidateBulkHandler(validationPipeline, workspaceMembershipGate)
+
+        assertThrows<AuthorizationDeniedException> {
+            handler.handle(ValidateBulkCommand(workspaceId = workspaceId, csvText = "bodyText\nPrivate"))
+        }
+    }
+
+    @Test
+    fun `validate handler waits for membership before validating`() = runTest {
+        val workspaceId = "ws-pending"
+        val csvText = "bodyText,scheduledFor,timezone,media_urls,hashtags\nHello,2026-02-01T12:00:00Z,UTC,,"
+        val membershipCheckStarted = CompletableDeferred<Unit>()
+        val membershipApproved = CompletableDeferred<Unit>()
+        val gate = mockk<WorkspaceMembershipGate>()
+        val pipeline = spyk(validationPipeline)
+        coEvery { gate.requireActiveMember(workspaceId) } coAnswers {
+            membershipCheckStarted.complete(Unit)
+            membershipApproved.await()
+        }
+        val handler = ValidateBulkHandler(pipeline, gate)
+        val validation = async {
+            handler.handle(ValidateBulkCommand(workspaceId = workspaceId, csvText = csvText))
+        }
+
+        membershipCheckStarted.await()
+        validation.isCompleted shouldBe false
+        coVerify(exactly = 0) { pipeline.validate(workspaceId, csvText) }
+        membershipApproved.complete(Unit)
+
+        validation.await().rows.single().status shouldBe "VALID"
+        coVerify(exactly = 1) { pipeline.validate(workspaceId, csvText) }
+    }
+
+    @Test
+    fun `schedule handler requires active membership before workspace reads or writes`() = runTest {
+        val workspaceId = "ws-denied"
+        val principalId = "u-denied"
+        coEvery { principalContextProvider.require() } returns
+            PrincipalContext(principalId, PrincipalType.USER, principalId)
+        coEvery { resourceContextProvider.require() } returns
+            ResourceContext(ResourceContextType.WORKSPACE, workspaceId)
+        coEvery { workspaceMembershipGate.requireActiveMember(workspaceId) } throws AuthorizationDeniedException()
+
+        assertThrows<AuthorizationDeniedException> {
+            scheduleHandler.handle(
+                ScheduleBulkCommand(
+                    workspaceId = workspaceId,
+                    csvText = "bodyText,scheduledFor,timezone,media_urls,hashtags\nPrivate,2099-06-15T10:00:00Z,UTC,,",
+                    csvHash = "hash",
+                ),
+            )
+        }
+
+        coVerify(exactly = 0) { bulkImportJobRepository.findByIdempotencyKey(any()) }
+        coVerify(exactly = 0) { bulkImportJobRepository.save(any()) }
+        coVerify(exactly = 0) { publicationCreationService.create(any(), any(), any(), any()) }
     }
 
     @Test
@@ -215,10 +286,28 @@ class BulkPublishingHandlersTest {
     fun `get job handler workspace scoped 404`() = runTest {
         val repo = mockk<BulkImportJobRepository>()
         coEvery { repo.findByWorkspaceAndId("ws-1", "job-1") } returns null
-        val handler = GetBulkJobHandler(repo)
+        val handler = GetBulkJobHandler(repo, workspaceMembershipGate)
         assertThrows<BulkJobNotFoundException> {
             handler.handle(GetBulkJobQuery(workspaceId = "ws-1", jobId = "job-1"))
         }
+    }
+
+    @Test
+    fun `get job handler requires active membership before reading job rows`() = runTest {
+        val workspaceId = "ws-denied"
+        val jobId = "job-private"
+        val gate = mockk<WorkspaceMembershipGate>()
+        val repository = mockk<BulkImportJobRepository>(relaxed = true)
+        coEvery { gate.requireActiveMember(workspaceId) } throws AuthorizationDeniedException()
+
+        val handler = GetBulkJobHandler(repository, gate)
+
+        assertThrows<AuthorizationDeniedException> {
+            handler.handle(GetBulkJobQuery(workspaceId = workspaceId, jobId = jobId))
+        }
+
+        coVerify(exactly = 0) { repository.findByWorkspaceAndId(any(), any()) }
+        coVerify(exactly = 0) { repository.findRows(any()) }
     }
 
     @Test
@@ -263,7 +352,7 @@ class BulkPublishingHandlersTest {
         coEvery { repo.findByWorkspaceAndId(workspaceId, jobId) } returns job
         coEvery { repo.findRows(jobId) } returns rows
 
-        val handler = GetBulkJobHandler(repo)
+        val handler = GetBulkJobHandler(repo, workspaceMembershipGate)
         val result = handler.handle(GetBulkJobQuery(workspaceId = workspaceId, jobId = jobId))
 
         result.jobId shouldBe jobId

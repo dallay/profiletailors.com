@@ -111,7 +111,9 @@ class PublicationEventEmissionTest {
         val transactionRunner = passThroughTransactionRunner()
         val handler = DeletePublicationHandler(
             principalContextProvider = FixedPrincipalContextProvider(principalContext),
-            resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+            publishingWorkspaceAccess = allowingPublishingWorkspaceAccess(
+                FixedResourceContextProvider(workspaceContext),
+            ),
             publicationRepository = mockk {
                 coEvery { findByWorkspaceAndId("workspace-1", "pub-1") } returns queuedPublication()
                 coEvery { deleteUnpublished("workspace-1", "pub-1") } returns true
@@ -239,7 +241,9 @@ class PublicationEventEmissionTest {
         eventPublisher: PublicationEventPublisher,
     ): ReschedulePublicationHandler = ReschedulePublicationHandler(
         principalContextProvider = FixedPrincipalContextProvider(principalContext),
-        resourceContextProvider = FixedResourceContextProvider(workspaceContext),
+        publishingWorkspaceAccess = allowingPublishingWorkspaceAccess(
+            FixedResourceContextProvider(workspaceContext),
+        ),
         publicationRepository = publicationRepository,
         publicationJobRepository = mockk {
             coEvery { replaceForPublication(any()) } returns Unit

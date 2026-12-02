@@ -99,6 +99,22 @@ class R2dbcSocialContentRepositories(private val databaseClient: DatabaseClient)
         .one()
         .awaitSingleOrNull()
 
+    override suspend fun findPost(scope: WorkspaceScope, externalPostId: ExternalPostId): SocialPost? =
+        databaseClient.sql(
+            """
+            SELECT workspace_id, social_account_id, provider, external_post_id, published_at,
+                   last_modified_at, body, origin, local_publication_id, lifecycle, expires_at
+            FROM social_content_posts
+            WHERE workspace_id = :workspaceId
+              AND external_post_id = :externalPostId
+            """.trimIndent(),
+        )
+            .bind(WORKSPACE_ID_PARAMETER, UUID.fromString(scope.value))
+            .bind("externalPostId", externalPostId.value)
+            .map { row, _ -> row.toSocialPost() }
+            .one()
+            .awaitSingleOrNull()
+
     override suspend fun tombstoneMissing(
         scope: WorkspaceScope,
         provider: SocialProvider,

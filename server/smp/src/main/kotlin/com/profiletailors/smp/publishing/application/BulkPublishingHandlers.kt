@@ -6,8 +6,8 @@ import com.profiletailors.common.domain.Service
 import com.profiletailors.common.domain.bus.command.CommandWithResultHandler
 import com.profiletailors.common.domain.bus.query.QueryHandler
 import com.profiletailors.common.domain.context.PrincipalContextProvider
-import com.profiletailors.common.domain.context.ResourceContextProvider
 import com.profiletailors.common.domain.persistence.AtomicTransactionRunner
+import com.profiletailors.smp.authorization.application.WorkspaceMembershipGate
 import com.profiletailors.smp.identity.application.AuthFeature
 import com.profiletailors.smp.identity.application.EmailVerificationPolicy
 import com.profiletailors.smp.identity.application.NoOpPrincipalIdentityLookup
@@ -26,15 +26,17 @@ import com.profiletailors.smp.publishing.domain.BulkValidationPipeline
 import com.profiletailors.smp.publishing.domain.BulkValidationResult
 import com.profiletailors.smp.publishing.domain.ImportError
 import com.profiletailors.smp.publishing.domain.SocialAccountRepository
-import com.profiletailors.smp.tenancy.application.requireWorkspaceContext
 import java.security.MessageDigest
 import java.time.Clock
 import java.util.UUID
 
 @Service
-class ValidateBulkHandler(private val validationPipeline: BulkValidationPipeline) :
-    CommandWithResultHandler<ValidateBulkCommand, ValidateBulkResult> {
+class ValidateBulkHandler(
+    private val validationPipeline: BulkValidationPipeline,
+    private val workspaceMembershipGate: WorkspaceMembershipGate,
+) : CommandWithResultHandler<ValidateBulkCommand, ValidateBulkResult> {
     override suspend fun handle(command: ValidateBulkCommand): ValidateBulkResult {
+        workspaceMembershipGate.requireActiveMember(command.workspaceId)
         val result = validationPipeline.validate(command.workspaceId, command.csvText)
         val rows = result.rows.map { r ->
             BulkRowResult(
@@ -55,7 +57,7 @@ class ValidateBulkHandler(private val validationPipeline: BulkValidationPipeline
 @Suppress("LongParameterList")
 class ScheduleBulkHandler(
     private val principalContextProvider: PrincipalContextProvider,
-    private val resourceContextProvider: ResourceContextProvider,
+    private val publishingWorkspaceAccess: PublishingWorkspaceAccess,
     private val validationPipeline: BulkValidationPipeline,
     private val bulkImportJobRepository: BulkImportJobRepository,
     private val publicationCreationService: PublicationCreationService,
@@ -101,6 +103,10 @@ class ScheduleBulkHandler(
 
     private suspend fun authorizeBulkSchedule(requestedWorkspaceId: String): BulkScheduleAccess {
         val principalCtx = principalContextProvider.require()
+        val workspaceId = publishingWorkspaceAccess.requireActiveWorkspace()
+        if (requestedWorkspaceId != workspaceId) {
+            throw BulkWorkspaceMismatchException("Workspace path does not match the authenticated workspace.")
+        }
         requireEmailVerification(
             principalCtx,
             principalIdentityLookup,
@@ -113,10 +119,6 @@ class ScheduleBulkHandler(
             emailVerificationPolicy,
             AuthFeature.SCHEDULE_POST,
         )
-        val workspaceId = requireNotNull(resourceContextProvider.requireWorkspaceContext().workspaceId)
-        if (requestedWorkspaceId != workspaceId) {
-            throw BulkWorkspaceMismatchException("Workspace path does not match the authenticated workspace.")
-        }
         return BulkScheduleAccess(workspaceId, principalCtx.principalId)
     }
 
@@ -315,9 +317,12 @@ class ScheduleBulkHandler(
 }
 
 @Service
-class GetBulkJobHandler(private val bulkImportJobRepository: BulkImportJobRepository) :
-    QueryHandler<GetBulkJobQuery, BulkJobResult> {
+class GetBulkJobHandler(
+    private val bulkImportJobRepository: BulkImportJobRepository,
+    private val workspaceMembershipGate: WorkspaceMembershipGate,
+) : QueryHandler<GetBulkJobQuery, BulkJobResult> {
     override suspend fun handle(query: GetBulkJobQuery): BulkJobResult {
+        workspaceMembershipGate.requireActiveMember(query.workspaceId)
         val job = bulkImportJobRepository.findByWorkspaceAndId(query.workspaceId, query.jobId)
             ?: throw BulkJobNotFoundException(query.jobId)
         val rows = bulkImportJobRepository.findRows(job.id)
