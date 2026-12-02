@@ -50,9 +50,9 @@ object TestOidcProvider {
         return issuer
     }
 
-    fun setIdentity(clientId: String, subject: String, email: String) {
+    fun setIdentity(clientId: String, subject: String, email: String, clientRoles: Set<String> = emptySet()) {
         require(clientId == APP_CLIENT_ID || clientId == ADMIN_CLIENT_ID)
-        identities[clientId] = Identity(subject, email)
+        identities[clientId] = Identity(subject, email, clientRoles)
     }
 
     @Synchronized
@@ -198,6 +198,12 @@ object TestOidcProvider {
                         .claim("auth_time", java.util.Date.from(now))
                         .claim("amr", listOf("otp"))
                 }
+                if (identity.clientRoles.isNotEmpty()) {
+                    builder.claim(
+                        "resource_access",
+                        mapOf(clientId to mapOf("roles" to identity.clientRoles.toList())),
+                    )
+                }
             }
             .build()
         return SignedJWT(JWSHeader.Builder(JWSAlgorithm.RS256).keyID(KEY_ID).build(), claims)
@@ -235,5 +241,5 @@ object TestOidcProvider {
     }
 
     private data class AuthorizationCode(val clientId: String, val redirectUri: String, val nonce: String)
-    private data class Identity(val subject: String, val email: String)
+    private data class Identity(val subject: String, val email: String, val clientRoles: Set<String> = emptySet())
 }

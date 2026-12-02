@@ -109,14 +109,35 @@ class IdentityLinkProvisioningBddSteps {
         insertPrincipal(targetId, "identity-link-target")
         insertUserIdentity(targetId, "identity-link-target@example.test")
         TestOidcProvider.setIdentity(
-            TestOidcProvider.ADMIN_CLIENT_ID,
-            operatorSubject,
-            "identity-link-operator@example.test",
+            clientId = TestOidcProvider.ADMIN_CLIENT_ID,
+            subject = operatorSubject,
+            email = "identity-link-operator@example.test",
+            clientRoles = setOf("PLATFORM_OPERATOR"),
         )
     }
 
     @When("the operator completes a local OIDC authorization-code login with fresh OTP MFA")
     fun operatorCompletesLocalOidcLogin() {
+        completeAdminOidcLogin()
+        val profile = webTestClient.get()
+            .uri("/api/auth/me")
+            .header(HttpHeaders.ACCEPT, BddDatabaseSupport.API_VERSION_MEDIA_TYPE)
+            .header(HttpHeaders.COOKIE, sessionCookie)
+            .exchange()
+            .expectStatus().isOk
+            .expectBody().returnResult()
+        assertTrue(String(requireNotNull(profile.responseBody)).contains(operatorId.toString()))
+        val adminSession = webTestClient.get()
+            .uri("/api/admin/session")
+            .header(HttpHeaders.ACCEPT, BddDatabaseSupport.API_VERSION_MEDIA_TYPE)
+            .header(HttpHeaders.COOKIE, sessionCookie)
+            .exchange()
+            .expectStatus().isOk
+            .expectBody().returnResult()
+        assertTrue(String(requireNotNull(adminSession.responseBody)).contains("PLATFORM_OPERATOR"))
+    }
+
+    private fun completeAdminOidcLogin() {
         val start = webTestClient.get()
             .uri("/oauth2/authorization/pt-admin")
             .exchange()
@@ -143,22 +164,6 @@ class IdentityLinkProvisioningBddSteps {
         assertEquals(303, callback.status.value(), "OIDC callback did not complete login")
         sessionCookie = cookies(callback).firstOrNull { it.startsWith("SESSION=") }
             ?.substringBefore(';') ?: sessionCookie
-        val profile = webTestClient.get()
-            .uri("/api/auth/me")
-            .header(HttpHeaders.ACCEPT, BddDatabaseSupport.API_VERSION_MEDIA_TYPE)
-            .header(HttpHeaders.COOKIE, sessionCookie)
-            .exchange()
-            .expectStatus().isOk
-            .expectBody().returnResult()
-        assertTrue(String(requireNotNull(profile.responseBody)).contains(operatorId.toString()))
-        val adminSession = webTestClient.get()
-            .uri("/api/admin/session")
-            .header(HttpHeaders.ACCEPT, BddDatabaseSupport.API_VERSION_MEDIA_TYPE)
-            .header(HttpHeaders.COOKIE, sessionCookie)
-            .exchange()
-            .expectStatus().isOk
-            .expectBody().returnResult()
-        assertTrue(String(requireNotNull(adminSession.responseBody)).contains("PLATFORM_OPERATOR"))
     }
 
     @And("the authenticated operator provisions the target identity link")
@@ -233,6 +238,13 @@ class IdentityLinkProvisioningBddSteps {
         )
             .bind("operatorId", operatorId)
             .fetch().rowsUpdated().awaitSingle()
+        TestOidcProvider.setIdentity(
+            clientId = TestOidcProvider.ADMIN_CLIENT_ID,
+            subject = operatorSubject,
+            email = "identity-link-operator@example.test",
+            clientRoles = setOf("SUPPORT_AGENT"),
+        )
+        completeAdminOidcLogin()
     }
 
     @And("the target principal is removed before identity-link provisioning")
