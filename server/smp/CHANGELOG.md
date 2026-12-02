@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.18](https://github.com/dallay/profiletailors.com/compare/smp@v0.5.17...smp@v0.5.18) (2026-12-02)
+
+
+### Bug Fixes
+
+* **publishing:** secure workspace access and persist post details ([#1484](https://github.com/dallay/profiletailors.com/issues/1484)) ([78231ce](https://github.com/dallay/profiletailors.com/commit/78231ce5e0c94ce4252c6c79684cafd70b53b26b))
+
 ## [0.5.17](https://github.com/dallay/profiletailors.com/compare/smp@v0.5.16...smp@v0.5.17) (2026-11-30)
 
 
