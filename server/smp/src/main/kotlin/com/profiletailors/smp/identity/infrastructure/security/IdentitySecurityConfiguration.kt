@@ -80,15 +80,22 @@ class BffSessionConfiguration {
     }
 
     @Bean
-    fun webSessionManager(sessionIdResolver: WebSessionIdResolver): WebSessionManager =
-        DefaultWebSessionManager().apply {
-            setSessionIdResolver(sessionIdResolver)
-            setSessionStore(
-                InMemoryWebSessionStore().apply {
-                    defaultMaxIdleTime = Duration.ofMinutes(BFF_SESSION_IDLE_MINUTES)
-                },
-            )
-        }
+    fun bffWebSessionStore(): InMemoryWebSessionStore = InMemoryWebSessionStore().apply {
+        defaultMaxIdleTime = Duration.ofMinutes(BFF_SESSION_IDLE_MINUTES)
+    }
+
+    @Bean
+    fun bffOidcSessionRegistry(bffWebSessionStore: InMemoryWebSessionStore): BffOidcSessionRegistry =
+        BffOidcSessionRegistry(bffWebSessionStore)
+
+    @Bean
+    fun webSessionManager(
+        sessionIdResolver: WebSessionIdResolver,
+        bffWebSessionStore: InMemoryWebSessionStore,
+    ): WebSessionManager = DefaultWebSessionManager().apply {
+        setSessionIdResolver(sessionIdResolver)
+        setSessionStore(bffWebSessionStore)
+    }
 
     @Bean
     fun onboardingSessionManager(): PendingOnboardingSessionManager = PendingOnboardingSessionManager()
@@ -97,7 +104,12 @@ class BffSessionConfiguration {
     fun bffLoginSuccessHandler(
         @Value("\${app.email.public-app-url}") publicAppUrl: String,
         @Value("\${app.security.cors.admin-public-origin:}") adminPublicOrigin: String,
-    ): ServerAuthenticationSuccessHandler = BffLoginSuccessHandler(publicAppUrl, adminPublicOrigin)
+        bffOidcSessionRegistry: BffOidcSessionRegistry,
+    ): ServerAuthenticationSuccessHandler = BffLoginSuccessHandler(
+        publicAppUrl,
+        adminPublicOrigin,
+        bffOidcSessionRegistry,
+    )
 
     @Bean
     fun bffLoginFailureHandler(

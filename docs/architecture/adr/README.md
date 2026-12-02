@@ -64,6 +64,7 @@ as a historical record and a guide for current and future development.
 | 0037 | [Isolate Request Context Per Reactive Subscription](./0037-isolate-request-context-per-reactive-subscription.md) | Accepted | 2026-11-10 |
 | 0038 | [Public Static Changelog Feeds and Cross-App In-App Consumption](./0038-public-changelog-feeds-cross-app-consumption.md) | Accepted | 2026-11-27 |
 | 0039 | [Keycloak Claim-by-Token Onboarding](./0039-keycloak-claim-by-token-onboarding.md) | Accepted | 2026-11-29 |
+| 0040 | [Delegate Platform and Workspace RBAC to Keycloak 26.8+ Organizations](./0040-keycloak-first-platform-and-workspace-authorization.md) | Accepted | 2026-12-02 |
 
 ## Relationship with other docs
 

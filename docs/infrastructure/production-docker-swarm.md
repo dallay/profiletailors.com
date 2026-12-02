@@ -70,8 +70,14 @@ CSRF, session-expiry, or Keycloak logout behavior has been accepted.
 Do not authorize human-authentication cutover until each gate below has recorded environment-specific
 acceptance evidence:
 
-1. **Realm and clients:** Validate the Keycloak `26.3.5` realm and issuer discovery. Confirm both
-   confidential clients and exact callback registrations. Confirm `pt-app` has no minimum ACR.
+1. **Realm and clients:** Validate the Keycloak `26.8.2+` realm and issuer discovery. Confirm both
+   confidential clients (`pt-app`, `pt-admin`) have `fullScopeAllowed=false`, exact callback
+   registrations, and backchannel logout URLs
+   (`https://api.profiletailors.com/logout/connect/back-channel/pt-app` and `.../pt-admin`). Confirm
+   `pt-app` has no minimum ACR, requests `organization:*`, and the `organization` client scope includes
+   `oidc-organization-membership-mapper` (`addOrganizationId=true`) and
+   `oidc-organization-group-membership-mapper` (`addGroupRoleMappings=true`). Confirm `pt-admin` defines
+   `PLATFORM_OWNER`, `PLATFORM_OPERATOR`, `SUPPORT_AGENT`, and `AUDITOR` client roles.
 2. **Admin MFA:** Validate `pt-admin` minimum ACR 2 and the `browser-admin-mfa` flow. Acceptance must
    prove password plus OTP, `acr=2`, step-up with missing or lower `acr_values` and an existing
    dashboard SSO session, and a single OTP challenge. Confirm the emitted issuer, subject, audience,

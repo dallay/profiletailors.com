@@ -16,8 +16,13 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser
 class OidcAuthenticatedPrincipalResolver(
     private val externalIdentityResolutionService: ExternalIdentityResolutionService,
     private val expectedIssuer: String,
+    private val claimsExtractor: OidcAuthorizationClaimsExtractor = OidcAuthorizationClaimsExtractor(),
 ) {
-    suspend fun resolve(registrationId: String, oidcUser: OidcUser): AuthenticatedPrincipal? {
+    suspend fun resolve(
+        registrationId: String,
+        oidcUser: OidcUser,
+        accessTokenClaims: Map<String, Any> = emptyMap(),
+    ): AuthenticatedPrincipal? {
         val idToken = oidcUser.idToken
         val identity = validatedIdentity(registrationId, idToken)
         val resolved = externalIdentityResolutionService.resolve(identity) ?: return null
@@ -30,13 +35,23 @@ class OidcAuthenticatedPrincipalResolver(
                 provider = identity.issuer,
                 displayIdentity = facts.displayIdentity ?: facts.username ?: facts.email ?: identity.subject,
                 authenticationMethod = AUTHENTICATION_METHOD,
+                platformRoles = claimsExtractor.extractPlatformRoles(registrationId, oidcUser, accessTokenClaims),
+                organizationRoles = claimsExtractor.extractOrganizationRoles(
+                    registrationId,
+                    oidcUser,
+                    accessTokenClaims,
+                ),
             ),
             credentialType = CredentialType.JWT,
             emailStatus = facts.emailStatus,
         )
     }
 
-    suspend fun resolveOrThrowUnlinked(registrationId: String, oidcUser: OidcUser): AuthenticatedPrincipal {
+    suspend fun resolveOrThrowUnlinked(
+        registrationId: String,
+        oidcUser: OidcUser,
+        accessTokenClaims: Map<String, Any> = emptyMap(),
+    ): AuthenticatedPrincipal {
         val identity = validatedIdentity(registrationId, oidcUser.idToken)
         val resolved = externalIdentityResolutionService.resolve(identity)
         if (resolved == null) {
@@ -65,6 +80,12 @@ class OidcAuthenticatedPrincipalResolver(
                 provider = identity.issuer,
                 displayIdentity = facts.displayIdentity ?: facts.username ?: facts.email ?: identity.subject,
                 authenticationMethod = AUTHENTICATION_METHOD,
+                platformRoles = claimsExtractor.extractPlatformRoles(registrationId, oidcUser, accessTokenClaims),
+                organizationRoles = claimsExtractor.extractOrganizationRoles(
+                    registrationId,
+                    oidcUser,
+                    accessTokenClaims,
+                ),
             ),
             credentialType = CredentialType.JWT,
             emailStatus = facts.emailStatus,

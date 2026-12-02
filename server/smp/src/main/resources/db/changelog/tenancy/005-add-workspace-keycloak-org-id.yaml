@@ -1,0 +1,20 @@
+databaseChangeLog:
+  - changeSet:
+      id: tenancy-005-add-workspace-keycloak-org-id
+      author: yacosta738
+      changes:
+        - addColumn:
+            tableName: workspaces
+            columns:
+              - column:
+                  name: keycloak_org_id
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: true
+        - createIndex:
+            tableName: workspaces
+            indexName: idx_workspaces_keycloak_org_id
+            unique: true
+            columns:
+              - column:
+                  name: keycloak_org_id
