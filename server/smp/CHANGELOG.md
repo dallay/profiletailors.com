@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.19](https://github.com/dallay/profiletailors.com/compare/smp@v0.5.18...smp@v0.5.19) (2026-12-02)
+
+
+### Features
+
+* **iam:** delegate platform and workspace RBAC to Keycloak 26.8+ Organizations (ADR-0040) ([#1491](https://github.com/dallay/profiletailors.com/issues/1491)) ([1b96896](https://github.com/dallay/profiletailors.com/commit/1b9689643a4578d303d51890fc9351cbab86a7ad))
+
 ## [0.5.18](https://github.com/dallay/profiletailors.com/compare/smp@v0.5.17...smp@v0.5.18) (2026-12-02)
 
 
