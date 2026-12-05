@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.23](https://github.com/dallay/profiletailors.com/compare/app@v0.3.22...app@v0.3.23) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps:** update dependency vue-i18n to v11.4.22 [security] ([#1500](https://github.com/dallay/profiletailors.com/issues/1500)) ([3f186d6](https://github.com/dallay/profiletailors.com/commit/3f186d6070d42469039d7a93fafd9bcb5ec0f693))
+
 ## [0.3.22](https://github.com/dallay/profiletailors.com/compare/app@v0.3.21...app@v0.3.22) (2026-11-30)
 
 
