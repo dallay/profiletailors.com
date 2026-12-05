@@ -15,13 +15,18 @@ import org.springframework.http.HttpStatus
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest
 import org.springframework.mock.web.server.MockServerWebExchange
 import org.springframework.security.authentication.BadCredentialsException
+import org.springframework.security.config.web.server.ServerHttpSecurity
 import org.springframework.security.core.context.SecurityContextImpl
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken
+import org.springframework.security.oauth2.client.registration.ClientRegistration
+import org.springframework.security.oauth2.client.registration.InMemoryReactiveClientRegistrationRepository
+import org.springframework.security.oauth2.core.AuthorizationGrantType
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException
 import org.springframework.security.oauth2.core.OAuth2Error
 import org.springframework.security.oauth2.core.oidc.OidcIdToken
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User
+import org.springframework.security.web.server.WebFilterChainProxy
 import org.springframework.security.web.server.WebFilterExchange
 import org.springframework.security.web.server.context.WebSessionServerSecurityContextRepository
 import org.springframework.web.server.WebFilterChain
@@ -228,11 +233,11 @@ class BffLoginSuccessHandlerTest {
     fun `unlinked pt-admin identity with bootstrap return path stores pending onboarding session`() {
         val manager = PendingOnboardingSessionManager()
         val initiationExchange = MockServerWebExchange.builder(
-            MockServerHttpRequest.get("/oauth2/authorization/pt-admin")
+            MockServerHttpRequest.get("https://api.example.test/oauth2/authorization/pt-admin")
                 .queryParam("returnTo", "/bootstrap")
                 .build(),
         ).build()
-        BffLoginReturnPathCaptureWebFilter().filter(initiationExchange, WebFilterChain { Mono.empty() }).block()
+        startAdminAuthorization(initiationExchange)
         val session = requireNotNull(initiationExchange.session.block())
 
         val contextKey = WebSessionServerSecurityContextRepository.DEFAULT_SPRING_SECURITY_CONTEXT_ATTR_NAME
@@ -278,6 +283,34 @@ class BffLoginSuccessHandlerTest {
         assertNotNull(stored)
         assertEquals("owner@profiletailors.com", stored?.email)
         assertNull(runBlocking { manager.read(callbackExchange, "pt-app") })
+    }
+
+    private fun startAdminAuthorization(exchange: MockServerWebExchange) {
+        val registration = ClientRegistration.withRegistrationId("pt-admin")
+            .clientId("pt-admin")
+            .clientSecret("test-secret")
+            .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+            .redirectUri("{baseUrl}/login/oauth2/code/{registrationId}")
+            .scope("openid")
+            .authorizationUri("https://idp.example.test/authorize")
+            .tokenUri("https://idp.example.test/token")
+            .build()
+        val http = ServerHttpSecurity.http().oauth2Login {
+            it.clientRegistrationRepository(InMemoryReactiveClientRegistrationRepository(registration))
+        }
+        val chains = IdentitySecurityChains(
+            jwtPrincipalAuthenticationConverter = mockk(),
+            apiKeyPrincipalAuthenticationConverter = mockk(),
+            filters = IdentitySecurityConfiguration.IdentityWebFilters(mockk(), mockk(), mockk()),
+            authenticationEntryPoint = mockk(),
+            bffLoginHandlers = BffLoginHandlers(mockk(), mockk()),
+            adminMfaFilter = mockk(),
+        )
+
+        WebFilterChainProxy(chains.targetHumanChain(http)).filter(exchange, WebFilterChain { Mono.empty() }).block()
+
+        assertEquals(HttpStatus.FOUND, exchange.response.statusCode)
+        assertEquals("idp.example.test", exchange.response.headers.location?.host)
     }
 
     @Test

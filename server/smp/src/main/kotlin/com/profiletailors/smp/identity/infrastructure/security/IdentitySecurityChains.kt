@@ -37,7 +37,7 @@ class IdentitySecurityChains(
             it.authenticationSuccessHandler(bffLoginHandlers.successHandler)
             it.authenticationFailureHandler(bffLoginHandlers.failureHandler)
         }
-        .addFilterBefore(BffLoginReturnPathCaptureWebFilter(), SecurityWebFiltersOrder.AUTHENTICATION)
+        .addFilterBefore(BffLoginReturnPathCaptureWebFilter(), SecurityWebFiltersOrder.HTTP_BASIC)
         .addFilterBefore(filters.refreshSessionOriginValidation, SecurityWebFiltersOrder.AUTHENTICATION)
         .addFilterBefore(MixedAuthenticationCredentialsWebFilter(), SecurityWebFiltersOrder.AUTHENTICATION)
         .addFilterBefore(filters.revokedCredentialAudit, SecurityWebFiltersOrder.AUTHENTICATION)
@@ -56,7 +56,7 @@ class IdentitySecurityChains(
             it.authenticationSuccessHandler(bffLoginHandlers.successHandler)
             it.authenticationFailureHandler(bffLoginHandlers.failureHandler)
         }
-        .addFilterBefore(BffLoginReturnPathCaptureWebFilter(), SecurityWebFiltersOrder.AUTHENTICATION)
+        .addFilterBefore(BffLoginReturnPathCaptureWebFilter(), SecurityWebFiltersOrder.HTTP_BASIC)
         .addFilterBefore(filters.refreshSessionOriginValidation, SecurityWebFiltersOrder.AUTHENTICATION)
         .addFilterBefore(MixedAuthenticationCredentialsWebFilter(), SecurityWebFiltersOrder.AUTHENTICATION)
         .addFilterBefore(filters.revokedCredentialAudit, SecurityWebFiltersOrder.AUTHENTICATION)
