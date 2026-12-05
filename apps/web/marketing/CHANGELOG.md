@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.28](https://github.com/dallay/profiletailors.com/compare/landing@v0.2.27...landing@v0.2.28) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps:** update astro ([#1489](https://github.com/dallay/profiletailors.com/issues/1489)) ([ba3e4bd](https://github.com/dallay/profiletailors.com/commit/ba3e4bd59c69cf020d6f4ea2f23e2390ce9c88d3))
+* **deps:** update astro ([#1496](https://github.com/dallay/profiletailors.com/issues/1496)) ([808a8f1](https://github.com/dallay/profiletailors.com/commit/808a8f10cf6c1a22629c726f34860d14afb13387))
+
 ## [0.2.27](https://github.com/dallay/profiletailors.com/compare/landing@v0.2.26...landing@v0.2.27) (2026-11-27)
 
 
