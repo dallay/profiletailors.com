@@ -32,7 +32,7 @@ onUnmounted(() => {
 })
 
 function handleHashChange(): void {
-  if (!window.location.hash) {
+  if (pending.value || !window.location.hash) {
     return
   }
   const nextInvitation = consumeInvitationToken()
@@ -97,6 +97,7 @@ async function submit(): Promise<void> {
     return
   }
 
+  const submittedInvitationToken = invitationToken.value
   pending.value = true
   error.value = null
   try {
@@ -108,12 +109,12 @@ async function submit(): Promise<void> {
         method: 'POST',
         headers: csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {},
         body: JSON.stringify({
-          invitationToken: invitationToken.value,
+          invitationToken: submittedInvitationToken,
           acceptedTermsVersion: currentTermsVersion.value,
         }),
       }),
     )
-    clearStoredInvitationToken()
+    clearStoredInvitationToken(submittedInvitationToken)
     completed.value = true
   } catch (requestError) {
     if (requestError instanceof ApiRequestError && requestError.status === 401) {
@@ -129,6 +130,9 @@ async function submit(): Promise<void> {
     errorAlert.value?.focus()
   } finally {
     pending.value = false
+    if (!completed.value && window.location.hash) {
+      handleHashChange()
+    }
   }
 }
 
@@ -157,9 +161,12 @@ function consumeInvitationToken(): { token: string | null; storageFailed: boolea
   }
 }
 
-function clearStoredInvitationToken(): void {
+function clearStoredInvitationToken(claimedToken: string): void {
   try {
-    window.sessionStorage.removeItem(BOOTSTRAP_TOKEN_STORAGE_KEY)
+    const storedToken = window.sessionStorage.getItem(BOOTSTRAP_TOKEN_STORAGE_KEY)?.trim()
+    if (storedToken === claimedToken) {
+      window.sessionStorage.removeItem(BOOTSTRAP_TOKEN_STORAGE_KEY)
+    }
   } catch {
   }
 }
