@@ -1,8 +1,10 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createI18n } from 'vue-i18n'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { messages } from '@/i18n'
 import BootstrapView from '@/views/BootstrapView.vue'
+
+enableAutoUnmount(afterEach)
 
 describe('BootstrapView', () => {
   beforeEach(() => {
@@ -137,6 +139,52 @@ describe('BootstrapView', () => {
     } finally {
       storage.mockRestore()
     }
+  })
+
+  it('shows invitation guidance without a form or login action when no invitation token is present', async () => {
+    window.history.replaceState(null, '', '/bootstrap')
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    const wrapper = mountBootstrap()
+    await flushPromises()
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="bootstrap-missing-token"]').exists()).toBe(true)
+    expect(wrapper.get('[role="alert"]').text()).toContain('one-use bootstrap invitation link')
+    expect(wrapper.get('a[href="/login"]').text()).toContain('Go to Admin Sign In')
+    expect(wrapper.find('[data-testid="bootstrap-form"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="bootstrap-keycloak-login"]').exists()).toBe(false)
+  })
+
+  it('recovers when the invitation fragment is pasted into the same tab after landing without a token', async () => {
+    window.history.replaceState(null, '', '/bootstrap')
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.includes('/api/bootstrap/requirements')) {
+        return Response.json({ currentTermsVersion: 'terms-v1.0.0' })
+      }
+      return Response.json({
+        active: true,
+        registrationId: 'pt-admin',
+        email: 'owner@profiletailors.com',
+      })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const wrapper = mountBootstrap()
+    await flushPromises()
+    expect(wrapper.find('[data-testid="bootstrap-missing-token"]').exists()).toBe(true)
+
+    window.location.hash = '#pasted-token'
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+    await flushPromises()
+
+    expect(window.location.hash).toBe('')
+    expect(window.sessionStorage.getItem('pt.admin.bootstrap.token')).toBe('pasted-token')
+    expect(wrapper.find('[data-testid="bootstrap-missing-token"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="bootstrap-verified-email"]').text()).toContain(
+      'owner@profiletailors.com',
+    )
   })
 
   it.each([

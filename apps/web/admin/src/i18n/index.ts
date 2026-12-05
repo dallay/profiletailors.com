@@ -139,6 +139,11 @@ const locales = {
       'Unable to complete setup. Try again later.',
       'No se pudo completar la configuración. Inténtalo más tarde.',
     ],
+    invitationRequired: [
+      'Open your one-use bootstrap invitation link to set up platform access. If you already completed setup, sign in from the admin login page.',
+      'Abre tu enlace de invitación de un solo uso para configurar el acceso a la plataforma. Si ya completaste la configuración, inicia sesión desde la página de acceso de administración.',
+    ],
+    goToSignIn: ['Go to Admin Sign In', 'Ir al acceso de administración'],
     tokenStorageUnavailable: [
       'Allow session storage in your browser, then reopen your invitation link before signing in.',
       'Permite el almacenamiento de sesión en tu navegador y vuelve a abrir el enlace de invitación antes de iniciar sesión.',
