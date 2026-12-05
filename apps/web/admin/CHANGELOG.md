@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.0.22](https://github.com/dallay/profiletailors.com/compare/admin@v0.0.21...admin@v0.0.22) (2026-12-05)
+
+
+### Bug Fixes
+
+* **admin:** handle missing bootstrap invitation token ([#1504](https://github.com/dallay/profiletailors.com/issues/1504)) ([2bd86f2](https://github.com/dallay/profiletailors.com/commit/2bd86f215b4f03d13446441c0040761c10d2def9))
+* **admin:** preserve bootstrap invitation tokens during claim ([#1505](https://github.com/dallay/profiletailors.com/issues/1505)) ([da940f1](https://github.com/dallay/profiletailors.com/commit/da940f121983490c8864a31941bc08f1ec2ff153))
+* **deps:** update dependency vue-i18n to v11.4.22 [security] ([#1500](https://github.com/dallay/profiletailors.com/issues/1500)) ([3f186d6](https://github.com/dallay/profiletailors.com/commit/3f186d6070d42469039d7a93fafd9bcb5ec0f693))
+
 ## [0.0.21](https://github.com/dallay/profiletailors.com/compare/admin@v0.0.20...admin@v0.0.21) (2026-11-30)
 
 
