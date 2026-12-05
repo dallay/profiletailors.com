@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.20](https://github.com/dallay/profiletailors.com/compare/smp@v0.5.19...smp@v0.5.20) (2026-12-05)
+
+
+### Bug Fixes
+
+* **auth:** capture bootstrap return before OIDC redirect ([#1498](https://github.com/dallay/profiletailors.com/issues/1498)) ([222c7bc](https://github.com/dallay/profiletailors.com/commit/222c7bcb50e86a5cab4194934b5f2f09b15d6435))
+
 ## [0.5.19](https://github.com/dallay/profiletailors.com/compare/smp@v0.5.18...smp@v0.5.19) (2026-12-02)
 
 
