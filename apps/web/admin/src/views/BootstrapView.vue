@@ -19,8 +19,10 @@ const pending = ref(false)
 const completed = ref(false)
 const error = ref<string | null>(null)
 const errorAlert = ref<HTMLElement | null>(null)
+let isMounted = false
 
 onMounted(() => {
+  isMounted = true
   window.addEventListener('hashchange', handleHashChange)
   if (invitationToken.value) {
     void loadRequirements()
@@ -28,10 +30,15 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  isMounted = false
   window.removeEventListener('hashchange', handleHashChange)
 })
 
 function handleHashChange(): void {
+  processInvitationFragment(false)
+}
+
+function processInvitationFragment(preserveError: boolean): void {
   if (pending.value || !window.location.hash) {
     return
   }
@@ -41,7 +48,9 @@ function handleHashChange(): void {
   }
   invitationToken.value = nextInvitation.token
   storageFailed.value = nextInvitation.storageFailed
-  error.value = null
+  if (!preserveError) {
+    error.value = null
+  }
   if (!currentTermsVersion.value && !loading.value && !completed.value) {
     loading.value = true
     void loadRequirements()
@@ -86,6 +95,25 @@ async function startKeycloakBootstrap(): Promise<void> {
 }
 
 async function submit(): Promise<void> {
+  const submittedInvitationToken = getSubmissionToken()
+  if (!submittedInvitationToken) {
+    return
+  }
+
+  pending.value = true
+  error.value = null
+  try {
+    await requestBootstrapCompletion(submittedInvitationToken)
+    clearStoredInvitationToken(submittedInvitationToken)
+    completed.value = true
+  } catch (requestError) {
+    await handleSubmissionError(requestError)
+  } finally {
+    finishBootstrapSubmission()
+  }
+}
+
+function getSubmissionToken(): string | null {
   if (
     pending.value ||
     loading.value ||
@@ -94,50 +122,54 @@ async function submit(): Promise<void> {
     !currentTermsVersion.value ||
     !acceptedTerms.value
   ) {
+    return null
+  }
+  return invitationToken.value
+}
+
+async function requestBootstrapCompletion(submittedInvitationToken: string): Promise<void> {
+  const csrfResponse = await ensureApiSuccess(await apiFetch('/api/auth/csrf'))
+  const csrfPayload: unknown = await csrfResponse.json()
+  const csrfToken = isCsrfResponse(csrfPayload) ? csrfPayload.token : ''
+  await ensureApiSuccess(
+    await apiFetch('/api/bootstrap/complete', {
+      method: 'POST',
+      headers: csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {},
+      body: JSON.stringify({
+        invitationToken: submittedInvitationToken,
+        acceptedTermsVersion: currentTermsVersion.value,
+      }),
+    }),
+  )
+}
+
+async function handleSubmissionError(requestError: unknown): Promise<void> {
+  if (requestError instanceof ApiRequestError && requestError.status === 401) {
+    verifiedEmail.value = null
+    error.value = requestError.code === 'ONBOARDING_SIGN_IN_AGAIN' ? 'signInAgain' : 'genericError'
+  } else {
+    error.value =
+      requestError instanceof ApiRequestError && requestError.code === 'BOOTSTRAP_UNAVAILABLE'
+        ? 'unavailable'
+        : 'genericError'
+  }
+  await nextTick()
+  errorAlert.value?.focus()
+}
+
+function finishBootstrapSubmission(): void {
+  pending.value = false
+  if (!isMounted) {
     return
   }
-
-  const submittedInvitationToken = invitationToken.value
-  pending.value = true
-  error.value = null
-  try {
-    const csrfResponse = await ensureApiSuccess(await apiFetch('/api/auth/csrf'))
-    const csrfPayload: unknown = await csrfResponse.json()
-    const csrfToken = isCsrfResponse(csrfPayload) ? csrfPayload.token : ''
-    await ensureApiSuccess(
-      await apiFetch('/api/bootstrap/complete', {
-        method: 'POST',
-        headers: csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {},
-        body: JSON.stringify({
-          invitationToken: submittedInvitationToken,
-          acceptedTermsVersion: currentTermsVersion.value,
-        }),
-      }),
-    )
-    clearStoredInvitationToken(submittedInvitationToken)
-    completed.value = true
-  } catch (requestError) {
-    if (requestError instanceof ApiRequestError && requestError.status === 401) {
-      verifiedEmail.value = null
-      error.value = requestError.code === 'ONBOARDING_SIGN_IN_AGAIN' ? 'signInAgain' : 'genericError'
-    } else {
-      error.value =
-        requestError instanceof ApiRequestError && requestError.code === 'BOOTSTRAP_UNAVAILABLE'
-          ? 'unavailable'
-          : 'genericError'
-    }
-    await nextTick()
-    errorAlert.value?.focus()
-  } finally {
-    pending.value = false
-    if (!completed.value && window.location.hash) {
-      handleHashChange()
-    }
+  if (completed.value) {
+    clearInvitationFragment()
+  } else if (window.location.hash) {
+    processInvitationFragment(true)
   }
 }
 
-function consumeInvitationToken(): { token: string | null; storageFailed: boolean } {
-  const fragmentToken = window.location.hash.slice(1).trim()
+function clearInvitationFragment(): void {
   if (window.location.hash) {
     window.history.replaceState(
       window.history.state,
@@ -145,6 +177,11 @@ function consumeInvitationToken(): { token: string | null; storageFailed: boolea
       `${window.location.pathname}${window.location.search}`,
     )
   }
+}
+
+function consumeInvitationToken(): { token: string | null; storageFailed: boolean } {
+  const fragmentToken = window.location.hash.slice(1).trim()
+  clearInvitationFragment()
   if (fragmentToken) {
     try {
       window.sessionStorage.setItem(BOOTSTRAP_TOKEN_STORAGE_KEY, fragmentToken)

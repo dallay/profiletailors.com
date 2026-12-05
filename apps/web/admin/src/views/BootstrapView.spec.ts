@@ -237,17 +237,67 @@ describe('BootstrapView', () => {
     await wrapper.get('[data-testid="bootstrap-form"]').trigger('submit')
     await flushPromises()
 
+    const hashChanged = new Promise<void>((resolve) => {
+      window.addEventListener('hashchange', () => resolve(), { once: true })
+    })
     window.location.hash = '#deferred-token'
-    window.dispatchEvent(new HashChangeEvent('hashchange'))
+    await hashChanged
 
     expect(window.location.hash).toBe('#deferred-token')
     expect(window.sessionStorage.getItem('pt.admin.bootstrap.token')).toBe('one-use-token')
 
-    resolveCompletion?.(Response.json({ code: 'BOOTSTRAP_UNAVAILABLE' }, { status: 400 }))
+    resolveCompletion?.(Response.json({ code: 'ONBOARDING_SIGN_IN_AGAIN' }, { status: 401 }))
     await flushPromises()
 
     expect(window.location.hash).toBe('')
     expect(window.sessionStorage.getItem('pt.admin.bootstrap.token')).toBe('deferred-token')
+    expect(wrapper.get('[data-testid="bootstrap-error"]').text()).toContain(
+      'Setup is complete. Sign in again',
+    )
+
+    const assign = vi.fn()
+    vi.stubGlobal('location', { assign })
+    try {
+      await wrapper.get('[data-testid="bootstrap-keycloak-login"]').trigger('click')
+      expect(assign).toHaveBeenCalledWith(expect.stringContaining('returnTo=%2F'))
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('does not consume a destination fragment after the view unmounts', async () => {
+    let resolveCompletion: ((response: Response) => void) | undefined
+    const completionResponse = new Promise<Response>((resolve) => {
+      resolveCompletion = resolve
+    })
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.includes('/api/bootstrap/requirements')) {
+        return Response.json({ currentTermsVersion: 'terms-v1.0.0' })
+      }
+      if (input.includes('/api/auth/onboarding-session')) {
+        return Response.json({ active: true, email: 'owner@profiletailors.com' })
+      }
+      if (input.includes('/api/auth/csrf')) {
+        return Response.json({ token: 'csrf-token' })
+      }
+      return completionResponse
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const wrapper = mountBootstrap()
+    await flushPromises()
+    await wrapper.get('[data-testid="bootstrap-terms-accepted"]').setValue(true)
+    await wrapper.get('[data-testid="bootstrap-form"]').trigger('submit')
+    await flushPromises()
+
+    wrapper.unmount()
+    window.history.replaceState(null, '', '/login#help')
+    resolveCompletion?.(Response.json({ code: 'BOOTSTRAP_UNAVAILABLE' }, { status: 400 }))
+    await flushPromises()
+
+    expect(window.location.pathname).toBe('/login')
+    expect(window.location.hash).toBe('#help')
+    expect(window.sessionStorage.getItem('pt.admin.bootstrap.token')).toBe('one-use-token')
   })
 
   it('preserves a newer stored invitation token after a successful claim', async () => {
@@ -275,11 +325,17 @@ describe('BootstrapView', () => {
     await wrapper.get('[data-testid="bootstrap-form"]').trigger('submit')
     await flushPromises()
 
+    const hashChanged = new Promise<void>((resolve) => {
+      window.addEventListener('hashchange', () => resolve(), { once: true })
+    })
+    window.location.hash = '#deferred-token'
+    await hashChanged
     window.sessionStorage.setItem('pt.admin.bootstrap.token', 'newer-token')
     resolveCompletion?.(new Response(null, { status: 202 }))
     await flushPromises()
 
     expect(wrapper.find('[data-testid="bootstrap-complete"]').exists()).toBe(true)
+    expect(window.location.hash).toBe('')
     expect(window.sessionStorage.getItem('pt.admin.bootstrap.token')).toBe('newer-token')
   })
 
