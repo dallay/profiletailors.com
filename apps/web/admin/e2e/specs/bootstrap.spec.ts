@@ -75,15 +75,34 @@ test.describe('platform bootstrap recipient flow', () => {
   }) => {
     await page.goto('/bootstrap')
 
-    await expect(page.getByTestId('bootstrap-missing-token')).toBeVisible()
-    await expect(page.getByTestId('bootstrap-error')).toContainText(
-      'one-use bootstrap invitation link',
-    )
+    await expect(page.getByRole('alert')).toContainText('one-use bootstrap invitation link')
     await expect(page.getByRole('link', { name: 'Go to Admin Sign In' })).toHaveAttribute(
       'href',
       '/login',
     )
-    await expect(page.getByTestId('bootstrap-form')).toHaveCount(0)
-    await expect(page.getByTestId('bootstrap-keycloak-login')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Complete Platform Setup' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Continue with Keycloak' })).toHaveCount(0)
+  })
+
+  test('recovers when the invitation fragment is pasted into the same tab', async ({ page }) => {
+    let requirementsRequested = false
+    await page.route('**/api/bootstrap/requirements', async (route) => {
+      requirementsRequested = true
+      await route.fulfill({ json: { currentTermsVersion: 'terms-v1.0.0' } })
+    })
+    await page.route('**/api/auth/onboarding-session*', (route) =>
+      route.fulfill({ json: { active: false, registrationId: null, email: null } }),
+    )
+
+    await page.goto('/bootstrap')
+    await expect(page.getByRole('alert')).toContainText('one-use bootstrap invitation link')
+
+    await page.evaluate(() => {
+      window.location.hash = 'same-tab-token'
+    })
+
+    await expect(page.getByRole('button', { name: 'Continue with Keycloak' })).toBeVisible()
+    await expect(page).not.toHaveURL(/#same-tab-token/)
+    expect(requirementsRequested).toBe(true)
   })
 })
