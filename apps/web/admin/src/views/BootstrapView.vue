@@ -1,24 +1,51 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ApiRequestError, apiFetch, ensureApiSuccess, resolveApiUrl } from '@/lib/api'
 
 const BOOTSTRAP_TOKEN_STORAGE_KEY = 'pt.admin.bootstrap.token'
 
 const { t } = useI18n()
-const { token: invitationToken, storageFailed } = consumeInvitationToken()
-const storageReadFailed = storageFailed && !invitationToken
+const initialInvitation = consumeInvitationToken()
+const invitationToken = ref<string | null>(initialInvitation.token)
+const storageFailed = ref(initialInvitation.storageFailed)
+const storageReadFailed = computed(() => storageFailed.value && !invitationToken.value)
+const missingInvitationToken = computed(() => !storageFailed.value && !invitationToken.value)
 const currentTermsVersion = ref<string | null>(null)
 const verifiedEmail = ref<string | null>(null)
 const acceptedTerms = ref(false)
-const loading = ref(!storageReadFailed)
+const loading = ref(Boolean(invitationToken.value))
 const pending = ref(false)
 const completed = ref(false)
 const error = ref<string | null>(null)
 const errorAlert = ref<HTMLElement | null>(null)
 
-if (!storageReadFailed) {
-  onMounted(loadRequirements)
+onMounted(() => {
+  window.addEventListener('hashchange', handleHashChange)
+  if (invitationToken.value) {
+    void loadRequirements()
+  }
+})
+
+onUnmounted(() => {
+  window.removeEventListener('hashchange', handleHashChange)
+})
+
+function handleHashChange(): void {
+  if (!window.location.hash) {
+    return
+  }
+  const nextInvitation = consumeInvitationToken()
+  if (!nextInvitation.token) {
+    return
+  }
+  invitationToken.value = nextInvitation.token
+  storageFailed.value = nextInvitation.storageFailed
+  error.value = null
+  if (!currentTermsVersion.value && !loading.value && !completed.value) {
+    loading.value = true
+    void loadRequirements()
+  }
 }
 
 async function loadRequirements(): Promise<void> {
@@ -48,7 +75,7 @@ async function loadRequirements(): Promise<void> {
 
 async function startKeycloakBootstrap(): Promise<void> {
   const claimCompleted = error.value === 'signInAgain'
-  if (storageFailed && !claimCompleted) {
+  if (storageFailed.value && !claimCompleted) {
     error.value = 'tokenStorageUnavailable'
     await nextTick()
     errorAlert.value?.focus()
@@ -62,7 +89,7 @@ async function submit(): Promise<void> {
   if (
     pending.value ||
     loading.value ||
-    !invitationToken ||
+    !invitationToken.value ||
     !verifiedEmail.value ||
     !currentTermsVersion.value ||
     !acceptedTerms.value
@@ -81,7 +108,7 @@ async function submit(): Promise<void> {
         method: 'POST',
         headers: csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {},
         body: JSON.stringify({
-          invitationToken,
+          invitationToken: invitationToken.value,
           acceptedTermsVersion: currentTermsVersion.value,
         }),
       }),
@@ -106,7 +133,7 @@ async function submit(): Promise<void> {
 }
 
 function consumeInvitationToken(): { token: string | null; storageFailed: boolean } {
-  const fragmentToken = window.location.hash.slice(1)
+  const fragmentToken = window.location.hash.slice(1).trim()
   if (window.location.hash) {
     window.history.replaceState(
       window.history.state,
@@ -123,7 +150,8 @@ function consumeInvitationToken(): { token: string | null; storageFailed: boolea
     return { token: fragmentToken, storageFailed: false }
   }
   try {
-    return { token: window.sessionStorage.getItem(BOOTSTRAP_TOKEN_STORAGE_KEY) || null, storageFailed: false }
+    const storedToken = window.sessionStorage.getItem(BOOTSTRAP_TOKEN_STORAGE_KEY)?.trim()
+    return { token: storedToken || null, storageFailed: false }
   } catch {
     return { token: null, storageFailed: true }
   }
@@ -190,6 +218,18 @@ function isCsrfResponse(value: unknown): value is { token: string } {
         {{ t('bootstrap.tokenStorageUnavailable') }}
       </p>
 
+      <div v-else-if="missingInvitationToken" data-testid="bootstrap-missing-token" class="space-y-4">
+        <p role="alert" data-testid="bootstrap-error" class="rounded-2xl border border-error/30 bg-error/10 px-4 py-3 text-sm text-error">
+          {{ t('bootstrap.invitationRequired') }}
+        </p>
+        <a
+          href="/login"
+          class="flex min-h-11 w-full items-center justify-center rounded-2xl border border-border-visible px-4 font-semibold text-text-display"
+        >
+          {{ t('bootstrap.goToSignIn') }}
+        </a>
+      </div>
+
       <template v-else>
         <p v-if="error && error !== 'requirementsUnavailable'" ref="errorAlert" role="alert" tabindex="-1" data-testid="bootstrap-error" class="mb-5 rounded-2xl border border-error/30 bg-error/10 px-4 py-3 text-sm text-error">
           {{ t(`bootstrap.${error}`) }}
@@ -236,7 +276,7 @@ function isCsrfResponse(value: unknown): value is { token: string } {
 
           <button
             type="submit"
-            :disabled="pending || loading || !acceptedTerms"
+            :disabled="pending || loading || !invitationToken || !currentTermsVersion || !acceptedTerms"
             class="min-h-11 w-full rounded-2xl bg-text-display px-4 font-semibold text-bg-primary disabled:opacity-60"
           >
             {{ t(pending ? 'bootstrap.submitting' : 'bootstrap.submit') }}

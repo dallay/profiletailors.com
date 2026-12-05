@@ -76,6 +76,8 @@ export type MessageSchema = {
     submitting: string
     unavailable: string
     genericError: string
+    invitationRequired: string
+    goToSignIn: string
     tokenStorageUnavailable: string
     signInAgain: string
     completed: string

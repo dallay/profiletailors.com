@@ -69,4 +69,21 @@ test.describe('platform bootstrap recipient flow', () => {
       acceptedTermsVersion: 'terms-v1.0.0',
     })
   })
+
+  test('explains that an invitation link is required when opening /bootstrap without a token', async ({
+    page,
+  }) => {
+    await page.goto('/bootstrap')
+
+    await expect(page.getByTestId('bootstrap-missing-token')).toBeVisible()
+    await expect(page.getByTestId('bootstrap-error')).toContainText(
+      'one-use bootstrap invitation link',
+    )
+    await expect(page.getByRole('link', { name: 'Go to Admin Sign In' })).toHaveAttribute(
+      'href',
+      '/login',
+    )
+    await expect(page.getByTestId('bootstrap-form')).toHaveCount(0)
+    await expect(page.getByTestId('bootstrap-keycloak-login')).toHaveCount(0)
+  })
 })
