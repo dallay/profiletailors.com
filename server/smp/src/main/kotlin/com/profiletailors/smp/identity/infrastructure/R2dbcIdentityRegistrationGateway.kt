@@ -3,6 +3,7 @@ package com.profiletailors.smp.identity.infrastructure
 import com.profiletailors.common.domain.context.PrincipalType
 import com.profiletailors.smp.identity.application.EmailVerificationTokenData
 import com.profiletailors.smp.identity.application.IdentityRegistrationGateway
+import com.profiletailors.smp.identity.application.PrincipalSubjectConflictException
 import com.profiletailors.smp.identity.domain.EmailStatus
 import io.r2dbc.spi.Readable
 import kotlinx.coroutines.reactor.awaitSingle
@@ -27,6 +28,7 @@ class R2dbcIdentityRegistrationGateway(private val databaseClient: DatabaseClien
             """
             INSERT INTO principals (id, principal_type, subject, provider, display_identity)
             VALUES (:id, :principalType, :subject, :provider, :displayIdentity)
+            ON CONFLICT ON CONSTRAINT uq_principals_type_subject_provider DO NOTHING
             """.trimIndent(),
         )
             .bind("id", UUID.fromString(principalId))
@@ -40,10 +42,8 @@ class R2dbcIdentityRegistrationGateway(private val databaseClient: DatabaseClien
             principalInsert.bind("provider", provider)
         }
 
-        principalInsert
-            .fetch()
-            .rowsUpdated()
-            .awaitSingle()
+        val inserted = principalInsert.fetch().rowsUpdated().awaitSingle()
+        if (inserted == 0L) throw PrincipalSubjectConflictException()
 
         databaseClient.sql(
             """

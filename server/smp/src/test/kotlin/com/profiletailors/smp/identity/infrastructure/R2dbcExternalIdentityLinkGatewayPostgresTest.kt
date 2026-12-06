@@ -182,7 +182,7 @@ class R2dbcExternalIdentityLinkGatewayPostgresTest : PostgresDatabaseTestBase() 
         insertPrincipal(linkedPrincipalId, "local-linked-subject")
         insertPrincipal(emailOwnerPrincipalId, "local-email-owner-subject")
         insertUserIdentity(linkedPrincipalId, "linked@example.test")
-        insertUserIdentity(emailOwnerPrincipalId, "claimed@example.test")
+        insertUserIdentity(emailOwnerPrincipalId, "  Claimed@Example.Test  ")
         insertLink(linkedPrincipalId)
 
         val resolvedLink = gateway.findByIssuerAndSubject(ISSUER, SUBJECT).single()
@@ -194,11 +194,11 @@ class R2dbcExternalIdentityLinkGatewayPostgresTest : PostgresDatabaseTestBase() 
         )
 
         assertEquals("linked@example.test", emailFor(linkedPrincipalId))
-        assertEquals("claimed@example.test", emailFor(emailOwnerPrincipalId))
+        assertEquals("  Claimed@Example.Test  ", emailFor(emailOwnerPrincipalId))
 
         assertEquals(
             VerifiedEmailSyncResult.UPDATED,
-            gateway.synchronizeVerifiedEmail(linkedPrincipalId.toString(), "verified-new@example.test"),
+            gateway.synchronizeVerifiedEmail(linkedPrincipalId.toString(), "  Verified-New@Example.Test  "),
         )
         assertEquals("verified-new@example.test", emailFor(linkedPrincipalId))
         assertEquals("VERIFIED", emailStatusFor(linkedPrincipalId))

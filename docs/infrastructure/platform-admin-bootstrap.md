@@ -9,11 +9,11 @@ Keycloak is the sole source of truth for platform operator roles (`PLATFORM_OWNE
 There is **no** CLI bootstrap command, one-use invitation token, or `/bootstrap` route.
 When an operator with a verified email, MFA (`acr=2`), and a recognized `pt-admin` client role
 signs in at the admin portal for the first time, `server/smp` automatically provisions their
-local `principals` and `external_identity_links` reference (Just-In-Time provisioning) and opens
-the admin dashboard immediately.
+local principal and approved external identity link (Just-In-Time provisioning). The operator
+can open pages allowed by their role.
 
 Any Keycloak user **without** a recognized `pt-admin` client role, `acr=2`, or verified email is
-rejected (*fail-closed*).
+rejected, including users who already have an approved identity link.
 
 ## Prerequisites
 
@@ -30,7 +30,8 @@ rejected (*fail-closed*).
      - `AUDITOR`
    - Authentication flow / ACR LoA mapping configured so MFA-authenticated sessions emit `acr = "2"`
      in the ID token.
-   - Client role mapper emitting `resource_access["pt-admin"].roles` in the ID token or access token.
+   - Client role mapper emitting `resource_access["pt-admin"].roles` in the access token only. The
+     ID token does not supply platform roles.
 2. **Backend environment variables configured**:
    - `SMP_ADMIN_PUBLIC_ORIGIN=https://admin.profiletailors.com`
    - `SMP_CORS_ALLOWED_ORIGINS` includes `https://admin.profiletailors.com`
@@ -58,7 +59,10 @@ rejected (*fail-closed*).
 
 ### 3. Sign in to the Admin Portal
 
-1. Open `https://admin.profiletailors.com/login`.
+1. Open `https://admin.profiletailors.com/login`. If your only role is `SUPPORT_AGENT`, start at
+   `https://admin.profiletailors.com/users` instead. The sign-in flow returns you to Users, which
+   requires `platform.users.read`. The default dashboard at `/` requires `platform.dashboard.read`
+   and will send a support agent to Access Denied.
 2. Click **Sign in with Keycloak** and complete password + MFA verification.
 3. On the OIDC callback (`/login/oauth2/code/pt-admin`), `server/smp` validates:
    - `iss` matches the configured Keycloak realm issuer
@@ -67,8 +71,8 @@ rejected (*fail-closed*).
    - `email_verified == true` with a non-blank email
    - `resource_access["pt-admin"].roles` contains at least one recognized platform role
 4. On first login, `server/smp` atomically creates your local `principals`, `user_identities`, and
-   approved `external_identity_links` rows and redirects you directly to
-   `https://admin.profiletailors.com/`.
+   approved `external_identity_links` rows if you do not already have an approved link. The callback
+   returns you to the requested page, or to `/` when no page was requested.
 
 ## Adding more operators later
 
@@ -89,7 +93,7 @@ and trigger session logout.
   - Confirm the user has **Email verified = ON** in Keycloak.
   - Confirm the user has a recognized `pt-admin` client role (`PLATFORM_OWNER`,
     `PLATFORM_OPERATOR`, `SUPPORT_AGENT`, or `AUDITOR`) and that the client mapper includes
-    `resource_access.pt-admin.roles` in the token.
+    `resource_access.pt-admin.roles` in the access token.
   - If a local `user_identities` row with the same email already exists without an external
     identity link, JIT provisioning fails closed to prevent email-based account hijacking; link
     the existing principal explicitly or use a clean account.

@@ -23,6 +23,8 @@ class AdminOperatorJitProvisioningService(
             createPrincipalAndLink(identity, normalizedEmail)
         } catch (_: ExternalIdentityLinkConflictException) {
             null
+        } catch (_: PrincipalSubjectConflictException) {
+            null
         }
     }
 
@@ -46,7 +48,7 @@ class AdminOperatorJitProvisioningService(
     ): ProvisionResult = transactionRunner.runAtomically {
         val alreadyLinked =
             externalIdentityLinkGateway.findByIssuerAndSubject(identity.issuer, identity.subject).isNotEmpty()
-        val emailOccupied = principalIdentityLookup.findByEmail(normalizedEmail) != null
+        val emailOccupied = principalIdentityLookup.isNormalizedEmailOccupied(normalizedEmail)
         if (alreadyLinked || emailOccupied) {
             ProvisionResult.Skipped
         } else {

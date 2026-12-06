@@ -58,6 +58,7 @@ class R2dbcExternalIdentityLinkGateway(private val databaseClient: DatabaseClien
             .awaitSingle()
 
     override suspend fun synchronizeVerifiedEmail(principalId: String, email: String): VerifiedEmailSyncResult {
+        val normalizedEmail = email.trim().lowercase()
         val principalUuid = UUID.fromString(principalId)
         val existingEmail = databaseClient.sql(
             "SELECT email FROM user_identities WHERE principal_id = :principalId",
@@ -68,27 +69,7 @@ class R2dbcExternalIdentityLinkGateway(private val databaseClient: DatabaseClien
             .awaitSingleOrNull()
             ?.email
 
-        if (existingEmail == email) {
-            databaseClient.sql(
-                "UPDATE user_identities SET email_status = :emailStatus WHERE principal_id = :principalId",
-            )
-                .bind("emailStatus", EmailStatus.VERIFIED.name)
-                .bind(PRINCIPAL_ID, principalUuid)
-                .fetch()
-                .rowsUpdated()
-                .awaitSingle()
-            return VerifiedEmailSyncResult.UNCHANGED
-        }
-
-        val conflictingPrincipal = databaseClient.sql(
-            "SELECT principal_id FROM user_identities WHERE email = :email",
-        )
-            .bind("email", email)
-            .map { row, _ -> requireNotNull(row.get("principal_id", UUID::class.java)) }
-            .one()
-            .awaitSingleOrNull()
-
-        if (conflictingPrincipal != null && conflictingPrincipal != principalUuid) {
+        if (existingEmail != normalizedEmail && isEmailTakenByOtherPrincipal(principalUuid, normalizedEmail)) {
             return VerifiedEmailSyncResult.CONFLICT
         }
 
@@ -100,13 +81,17 @@ class R2dbcExternalIdentityLinkGateway(private val databaseClient: DatabaseClien
                 WHERE principal_id = :principalId
                 """.trimIndent(),
             )
-                .bind("email", email)
+                .bind("email", normalizedEmail)
                 .bind("emailStatus", EmailStatus.VERIFIED.name)
                 .bind(PRINCIPAL_ID, principalUuid)
                 .fetch()
                 .rowsUpdated()
                 .awaitSingle()
-            if (updatedRows == 1L) VerifiedEmailSyncResult.UPDATED else VerifiedEmailSyncResult.CONFLICT
+            when {
+                updatedRows != 1L -> VerifiedEmailSyncResult.CONFLICT
+                existingEmail == normalizedEmail -> VerifiedEmailSyncResult.UNCHANGED
+                else -> VerifiedEmailSyncResult.UPDATED
+            }
         } catch (exception: DataIntegrityViolationException) {
             if (exception.message.orEmpty().contains("uq_user_identities_email")) {
                 VerifiedEmailSyncResult.CONFLICT
@@ -115,6 +100,22 @@ class R2dbcExternalIdentityLinkGateway(private val databaseClient: DatabaseClien
             }
         }
     }
+
+    private suspend fun isEmailTakenByOtherPrincipal(principalUuid: UUID, normalizedEmail: String): Boolean =
+        databaseClient.sql(
+            """
+            SELECT EXISTS (
+                SELECT 1 FROM user_identities
+                WHERE principal_id <> :principalId
+                  AND lower(regexp_replace(email, '^[[:space:]]+|[[:space:]]+$', '', 'g')) = :email
+            ) AS occupied
+            """.trimIndent(),
+        )
+            .bind(PRINCIPAL_ID, principalUuid)
+            .bind("email", normalizedEmail)
+            .map { row, _ -> row.get("occupied", Boolean::class.javaObjectType) == true }
+            .one()
+            .awaitSingleOrNull() == true
 
     private data class UserIdentityEmail(val email: String?)
 

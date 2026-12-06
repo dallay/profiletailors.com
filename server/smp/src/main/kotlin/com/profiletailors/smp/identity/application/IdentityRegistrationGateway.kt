@@ -3,6 +3,8 @@ package com.profiletailors.smp.identity.application
 import com.profiletailors.smp.identity.domain.EmailStatus
 import java.time.Instant
 
+class PrincipalSubjectConflictException : RuntimeException("Principal subject already exists for this provider.")
+
 interface IdentityRegistrationGateway {
     suspend fun createUserIdentity(
         principalId: String,

@@ -12,6 +12,8 @@ interface PrincipalIdentityLookup {
 
     suspend fun findByEmail(email: String): PrincipalIdentityFacts?
 
+    suspend fun isNormalizedEmailOccupied(normalizedEmail: String): Boolean = findByEmail(normalizedEmail) != null
+
     suspend fun findByPrincipalId(principalId: String): PrincipalIdentityFacts?
 }
 

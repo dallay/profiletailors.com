@@ -4,6 +4,7 @@ import com.profiletailors.common.domain.authentication.CredentialType
 import com.profiletailors.common.domain.context.PrincipalContext
 import com.profiletailors.common.domain.context.PrincipalType
 import com.profiletailors.smp.identity.application.AdminOperatorJitProvisioningService
+import com.profiletailors.smp.identity.application.AdminOperatorJitProvisioningService.Companion.RECOGNIZED_PLATFORM_ROLES
 import com.profiletailors.smp.identity.application.ExternalIdentityResolutionService
 import com.profiletailors.smp.identity.application.PendingOnboardingIdentity
 import com.profiletailors.smp.identity.application.ValidatedExternalIdentity
@@ -26,13 +27,14 @@ class OidcAuthenticatedPrincipalResolver(
         oidcUser: OidcUser,
         accessTokenClaims: Map<String, Any> = emptyMap(),
     ): AuthenticatedPrincipal? {
-        val idToken = oidcUser.idToken
-        val identity = validatedIdentity(registrationId, idToken)
+        val identity = validatedIdentity(registrationId, oidcUser.idToken)
+        val platformRoles = claimsExtractor.extractPlatformRoles(registrationId, oidcUser, accessTokenClaims)
+        requireAdminEligibility(registrationId, identity, platformRoles)
         val resolved = externalIdentityResolutionService.resolve(identity) ?: return null
         return toAuthenticatedPrincipal(
             facts = resolved.principal,
             identity = identity,
-            platformRoles = claimsExtractor.extractPlatformRoles(registrationId, oidcUser, accessTokenClaims),
+            platformRoles = platformRoles,
             organizationRoles = claimsExtractor.extractOrganizationRoles(registrationId, oidcUser, accessTokenClaims),
         )
     }
@@ -44,10 +46,23 @@ class OidcAuthenticatedPrincipalResolver(
     ): AuthenticatedPrincipal {
         val identity = validatedIdentity(registrationId, oidcUser.idToken)
         val platformRoles = claimsExtractor.extractPlatformRoles(registrationId, oidcUser, accessTokenClaims)
+        requireAdminEligibility(registrationId, identity, platformRoles)
         val organizationRoles = claimsExtractor.extractOrganizationRoles(registrationId, oidcUser, accessTokenClaims)
         val facts = externalIdentityResolutionService.resolve(identity)?.principal
             ?: resolveUnlinkedPrincipal(registrationId, oidcUser, identity, platformRoles)
         return toAuthenticatedPrincipal(facts, identity, platformRoles, organizationRoles)
+    }
+
+    private fun requireAdminEligibility(
+        registrationId: String,
+        identity: ValidatedExternalIdentity,
+        platformRoles: Set<String>,
+    ) {
+        if (registrationId != ADMIN_CLIENT_ID) return
+        val hasRecognizedRole = platformRoles.any { it in RECOGNIZED_PLATFORM_ROLES }
+        if (!hasRecognizedRole || !identity.emailVerified || identity.email.isNullOrBlank()) {
+            throw OAuth2AuthenticationException(OAuth2Error(LOCAL_PRINCIPAL_NOT_ELIGIBLE))
+        }
     }
 
     private suspend fun resolveUnlinkedPrincipal(

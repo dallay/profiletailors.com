@@ -167,6 +167,36 @@ class OidcAuthenticatedPrincipalResolverTest {
         assertEquals(0, linkGateway.createdCount)
     }
 
+    @Test
+    fun `linked admin identity still requires verified email and a recognized access token role`() = runTest {
+        val identityLookup = IdentityLookup()
+        val resolver = resolver(identityLookup)
+        val verified = DefaultOidcUser(
+            emptyList(),
+            oidcIdToken(audience = listOf("pt-admin"), azp = "pt-admin", acr = "2"),
+        )
+        val unverified = DefaultOidcUser(
+            emptyList(),
+            oidcIdToken(audience = listOf("pt-admin"), azp = "pt-admin", acr = "2", emailVerified = false),
+        )
+        val recognized = mapOf("resource_access" to mapOf("pt-admin" to mapOf("roles" to listOf("SUPPORT_AGENT"))))
+        val unknown = mapOf("resource_access" to mapOf("pt-admin" to mapOf("roles" to listOf("UNKNOWN_ROLE"))))
+
+        for ((user, claims) in listOf(verified to unknown, unverified to recognized)) {
+            val directFailure = assertFailsWith<OAuth2AuthenticationException> {
+                resolver.resolve("pt-admin", user, claims)
+            }
+            val callbackFailure = assertFailsWith<OAuth2AuthenticationException> {
+                resolver.resolveOrThrowUnlinked("pt-admin", user, claims)
+            }
+            assertEquals("local_principal_not_eligible", directFailure.error.errorCode)
+            assertEquals("local_principal_not_eligible", callbackFailure.error.errorCode)
+        }
+        assertEquals(0, identityLookup.findByPrincipalIdCalls)
+        val principal = resolver.resolveOrThrowUnlinked("pt-admin", verified, recognized)
+        assertEquals("principal-1", principal.context.principalId)
+    }
+
     private fun resolver(identityLookup: IdentityLookup, linked: Boolean = true): OidcAuthenticatedPrincipalResolver =
         OidcAuthenticatedPrincipalResolver(
             ExternalIdentityResolutionService(LinkGateway(linked), identityLookup),

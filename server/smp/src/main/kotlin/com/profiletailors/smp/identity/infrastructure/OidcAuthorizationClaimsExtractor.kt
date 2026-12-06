@@ -10,8 +10,6 @@ class OidcAuthorizationClaimsExtractor {
     ): Set<String> {
         if (registrationId != ADMIN_CLIENT_ID) return emptySet()
         if (oidcUser.idToken.getClaimAsString(ACR) != ADMIN_ACR) return emptySet()
-        val fromOidcUser = extractClientRoles(oidcUser.claims, ADMIN_CLIENT_ID)
-        if (fromOidcUser.isNotEmpty()) return fromOidcUser
         return extractClientRoles(accessTokenClaims, ADMIN_CLIENT_ID)
     }
 

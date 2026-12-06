@@ -114,6 +114,16 @@ class AdminOperatorJitProvisioningServiceTest {
         assertNull(service.provisionIfEligible(identity, setOf("PLATFORM_OPERATOR")))
     }
 
+    @Test
+    fun `returns null on a concurrent principal subject conflict without creating a link`() = runTest {
+        val links = FakeLinkGateway()
+        val registration = FakeRegistrationGateway(throwSubjectConflict = true)
+        val service = AdminOperatorJitProvisioningService(links, FakePrincipalLookup(), registration, DirectTxRunner)
+
+        assertNull(service.provisionIfEligible(identity, setOf("PLATFORM_OPERATOR")))
+        assertEquals(emptyList<ExternalIdentityLink>(), links.createdLinks)
+    }
+
     private object DirectTxRunner : AtomicTransactionRunner {
         override suspend fun <T : Any> runAtomically(block: suspend () -> T): T = block()
     }
@@ -145,7 +155,8 @@ class AdminOperatorJitProvisioningServiceTest {
         override suspend fun findByPrincipalId(principalId: String): PrincipalIdentityFacts? = null
     }
 
-    private class FakeRegistrationGateway : IdentityRegistrationGateway {
+    private class FakeRegistrationGateway(private val throwSubjectConflict: Boolean = false) :
+        IdentityRegistrationGateway {
         val createdPrincipalIds = mutableListOf<String>()
 
         override suspend fun createUserIdentity(
@@ -157,6 +168,7 @@ class AdminOperatorJitProvisioningServiceTest {
             displayIdentity: String,
             emailStatus: EmailStatus,
         ) {
+            if (throwSubjectConflict) throw PrincipalSubjectConflictException()
             createdPrincipalIds += principalId
         }
 
