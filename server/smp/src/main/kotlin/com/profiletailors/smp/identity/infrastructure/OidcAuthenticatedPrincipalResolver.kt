@@ -3,10 +3,12 @@ package com.profiletailors.smp.identity.infrastructure
 import com.profiletailors.common.domain.authentication.CredentialType
 import com.profiletailors.common.domain.context.PrincipalContext
 import com.profiletailors.common.domain.context.PrincipalType
+import com.profiletailors.smp.identity.application.AdminOperatorJitProvisioningService
 import com.profiletailors.smp.identity.application.ExternalIdentityResolutionService
 import com.profiletailors.smp.identity.application.PendingOnboardingIdentity
 import com.profiletailors.smp.identity.application.ValidatedExternalIdentity
 import com.profiletailors.smp.identity.domain.AuthenticatedPrincipal
+import com.profiletailors.smp.identity.domain.PrincipalIdentityFacts
 import com.profiletailors.smp.identity.infrastructure.security.UnlinkedOidcIdentityException
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException
 import org.springframework.security.oauth2.core.OAuth2Error
@@ -17,6 +19,7 @@ class OidcAuthenticatedPrincipalResolver(
     private val externalIdentityResolutionService: ExternalIdentityResolutionService,
     private val expectedIssuer: String,
     private val claimsExtractor: OidcAuthorizationClaimsExtractor = OidcAuthorizationClaimsExtractor(),
+    private val adminOperatorJitProvisioningService: AdminOperatorJitProvisioningService? = null,
 ) {
     suspend fun resolve(
         registrationId: String,
@@ -26,24 +29,11 @@ class OidcAuthenticatedPrincipalResolver(
         val idToken = oidcUser.idToken
         val identity = validatedIdentity(registrationId, idToken)
         val resolved = externalIdentityResolutionService.resolve(identity) ?: return null
-        val facts = resolved.principal
-        return AuthenticatedPrincipal(
-            context = PrincipalContext(
-                principalId = facts.principalId,
-                principalType = PrincipalType.USER,
-                subject = identity.subject,
-                provider = identity.issuer,
-                displayIdentity = facts.displayIdentity ?: facts.username ?: facts.email ?: identity.subject,
-                authenticationMethod = AUTHENTICATION_METHOD,
-                platformRoles = claimsExtractor.extractPlatformRoles(registrationId, oidcUser, accessTokenClaims),
-                organizationRoles = claimsExtractor.extractOrganizationRoles(
-                    registrationId,
-                    oidcUser,
-                    accessTokenClaims,
-                ),
-            ),
-            credentialType = CredentialType.JWT,
-            emailStatus = facts.emailStatus,
+        return toAuthenticatedPrincipal(
+            facts = resolved.principal,
+            identity = identity,
+            platformRoles = claimsExtractor.extractPlatformRoles(registrationId, oidcUser, accessTokenClaims),
+            organizationRoles = claimsExtractor.extractOrganizationRoles(registrationId, oidcUser, accessTokenClaims),
         )
     }
 
@@ -53,44 +43,60 @@ class OidcAuthenticatedPrincipalResolver(
         accessTokenClaims: Map<String, Any> = emptyMap(),
     ): AuthenticatedPrincipal {
         val identity = validatedIdentity(registrationId, oidcUser.idToken)
-        val resolved = externalIdentityResolutionService.resolve(identity)
-        if (resolved == null) {
-            val email = identity.email?.trim()?.lowercase()
-            if (identity.emailVerified && !email.isNullOrBlank()) {
-                throw UnlinkedOidcIdentityException(
-                    registrationId = registrationId,
-                    identity = PendingOnboardingIdentity(
-                        registrationId = registrationId,
-                        issuer = identity.issuer,
-                        subject = identity.subject,
-                        email = email,
-                        emailVerified = true,
-                    ),
-                    oidcUser = oidcUser,
-                )
-            }
-            throw OAuth2AuthenticationException(OAuth2Error(LOCAL_PRINCIPAL_NOT_ELIGIBLE))
-        }
-        val facts = resolved.principal
-        return AuthenticatedPrincipal(
-            context = PrincipalContext(
-                principalId = facts.principalId,
-                principalType = PrincipalType.USER,
-                subject = identity.subject,
-                provider = identity.issuer,
-                displayIdentity = facts.displayIdentity ?: facts.username ?: facts.email ?: identity.subject,
-                authenticationMethod = AUTHENTICATION_METHOD,
-                platformRoles = claimsExtractor.extractPlatformRoles(registrationId, oidcUser, accessTokenClaims),
-                organizationRoles = claimsExtractor.extractOrganizationRoles(
-                    registrationId,
-                    oidcUser,
-                    accessTokenClaims,
-                ),
-            ),
-            credentialType = CredentialType.JWT,
-            emailStatus = facts.emailStatus,
-        )
+        val platformRoles = claimsExtractor.extractPlatformRoles(registrationId, oidcUser, accessTokenClaims)
+        val organizationRoles = claimsExtractor.extractOrganizationRoles(registrationId, oidcUser, accessTokenClaims)
+        val facts = externalIdentityResolutionService.resolve(identity)?.principal
+            ?: resolveUnlinkedPrincipal(registrationId, oidcUser, identity, platformRoles)
+        return toAuthenticatedPrincipal(facts, identity, platformRoles, organizationRoles)
     }
+
+    private suspend fun resolveUnlinkedPrincipal(
+        registrationId: String,
+        oidcUser: OidcUser,
+        identity: ValidatedExternalIdentity,
+        platformRoles: Set<String>,
+    ): PrincipalIdentityFacts {
+        if (registrationId == ADMIN_CLIENT_ID) {
+            return adminOperatorJitProvisioningService?.provisionIfEligible(identity, platformRoles)
+                ?: externalIdentityResolutionService.resolve(identity)?.principal
+                ?: throw OAuth2AuthenticationException(OAuth2Error(LOCAL_PRINCIPAL_NOT_ELIGIBLE))
+        }
+        val email = identity.email?.trim()?.lowercase()
+        if (identity.emailVerified && !email.isNullOrBlank()) {
+            throw UnlinkedOidcIdentityException(
+                registrationId = registrationId,
+                identity = PendingOnboardingIdentity(
+                    registrationId = registrationId,
+                    issuer = identity.issuer,
+                    subject = identity.subject,
+                    email = email,
+                    emailVerified = true,
+                ),
+                oidcUser = oidcUser,
+            )
+        }
+        throw OAuth2AuthenticationException(OAuth2Error(LOCAL_PRINCIPAL_NOT_ELIGIBLE))
+    }
+
+    private fun toAuthenticatedPrincipal(
+        facts: PrincipalIdentityFacts,
+        identity: ValidatedExternalIdentity,
+        platformRoles: Set<String>,
+        organizationRoles: Map<String, Set<String>>,
+    ): AuthenticatedPrincipal = AuthenticatedPrincipal(
+        context = PrincipalContext(
+            principalId = facts.principalId,
+            principalType = PrincipalType.USER,
+            subject = identity.subject,
+            provider = identity.issuer,
+            displayIdentity = facts.displayIdentity ?: facts.username ?: facts.email ?: identity.subject,
+            authenticationMethod = AUTHENTICATION_METHOD,
+            platformRoles = platformRoles,
+            organizationRoles = organizationRoles,
+        ),
+        credentialType = CredentialType.JWT,
+        emailStatus = facts.emailStatus,
+    )
 
     fun validateAdminIdentity(idToken: OidcIdToken) {
         if (!hasRequiredAdminClaims(idToken)) throw invalidOidcIdentity()

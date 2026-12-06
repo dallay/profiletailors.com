@@ -5,7 +5,7 @@
 - Decision owners: @yacosta738
 - Scope: `server/smp` identity and platformadmin; `apps/web/admin`; `apps/web/app`
 - Supersedes: [ADR-0033](./0033-atomic-bootstrap-owner-grant.md)
-- Superseded by: None
+- Superseded by: Partially superseded by [ADR-0040](./0040-keycloak-first-platform-and-workspace-authorization.md) (Decision #3 `pt-admin` `/api/bootstrap/complete` retired in favor of Keycloak-first `pt-admin` JIT operator provisioning; Decision #4 `pt-app` invitation claim-by-token remains active)
 - Related:
   - Issues/PRs: [PR #1477](https://github.com/dallay/profiletailors.com/pull/1477)
   - ADRs:
@@ -43,11 +43,10 @@ continue to return `401` until the claim commits and the session is promoted.
 2. `GET /api/auth/onboarding-session` MAY report the current caller's pending session state without
    requiring an authenticated principal. It MUST NOT authenticate the caller or expose another
    session's identity.
-3. `POST /api/bootstrap/complete` MUST require a pending `pt-admin` session, a valid one-use bootstrap
-   token, a matching verified email, and acceptance of the current Terms version. The handler MUST
-   atomically create the local principal and approved external identity link, record `PLATFORM`
-   Terms consent, grant `PLATFORM_OWNER`, complete the invitation, and record the bootstrap audit
-   event. The request MUST NOT accept a local password. A missing pending session MUST return `401`.
+3. *(Retired by [ADR-0040](./0040-keycloak-first-platform-and-workspace-authorization.md))* Platform
+   operator onboarding no longer uses `POST /api/bootstrap/complete` or terminal-issued bootstrap
+   tokens. Operators with a verified email, `acr=2`, and a recognized `pt-admin` client role in
+   Keycloak are provisioned Just-In-Time on first `pt-admin` login.
 4. `POST /api/invitations/accept` MAY accept an unauthenticated request only when the caller has a
    pending `pt-app` session and supplies a valid one-use invitation token whose recipient email
    matches the verified OIDC identity. The claim MUST atomically create the local principal when
@@ -137,5 +136,5 @@ email, or required admin MFA evidence changes.
 - [ADR-0035: Keycloak human authentication BFF](./0035-keycloak-human-authentication-bff.md)
 - [ADR-0036: Restricted external identity-link provisioning](./0036-restricted-external-identity-link-provisioning.md)
 - [`PendingOnboardingSessionPort`](../../../server/smp/src/main/kotlin/com/profiletailors/smp/identity/application/PendingOnboardingIdentity.kt)
-- [`CompleteOidcBootstrapHandler`](../../../server/smp/src/main/kotlin/com/profiletailors/smp/platformadmin/application/CompleteOidcBootstrapHandler.kt)
+- [`AdminOperatorJitProvisioningService`](../../../server/smp/src/main/kotlin/com/profiletailors/smp/identity/application/AdminOperatorJitProvisioningService.kt) (replaces retired `CompleteOidcBootstrapHandler`)
 - [`AcceptOidcInvitationHandler` application use case](../../../server/smp/src/main/kotlin/com/profiletailors/smp/platformadmin/application/AcceptOidcInvitationHandler.kt)

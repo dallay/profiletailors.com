@@ -457,8 +457,6 @@ internal class VerifyEmailHandler(
     private val refreshSessionLifecycleService: RefreshSessionLifecycleService,
     private val clock: Clock,
     private val transactionRunner: AtomicTransactionRunner,
-    private val bootstrapCompletionPort: BootstrapVerificationCompletionPort =
-        NoOpBootstrapVerificationCompletionPort,
 ) : CommandWithResultHandler<VerifyEmailCommand, LocalAuthSessionResult> {
 
     override suspend fun handle(command: VerifyEmailCommand): LocalAuthSessionResult {
@@ -476,7 +474,6 @@ internal class VerifyEmailHandler(
             identityRegistrationGateway.updateEmailStatus(storedToken.email, EmailStatus.VERIFIED)
             val facts = principalIdentityLookup.findByEmail(storedToken.email)
                 ?: error("Identity not found for email '${storedToken.email}' during verification.")
-            bootstrapCompletionPort.completeVerifiedPrincipal(facts.principalId, storedToken.email, now)
             facts
         }
 

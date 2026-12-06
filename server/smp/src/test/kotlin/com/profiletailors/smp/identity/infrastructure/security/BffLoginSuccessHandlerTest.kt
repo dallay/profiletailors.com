@@ -16,7 +16,6 @@ import org.springframework.mock.http.server.reactive.MockServerHttpRequest
 import org.springframework.mock.web.server.MockServerWebExchange
 import org.springframework.security.authentication.BadCredentialsException
 import org.springframework.security.config.web.server.ServerHttpSecurity
-import org.springframework.security.core.context.SecurityContextImpl
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken
 import org.springframework.security.oauth2.client.registration.ClientRegistration
 import org.springframework.security.oauth2.client.registration.InMemoryReactiveClientRegistrationRepository
@@ -230,18 +229,15 @@ class BffLoginSuccessHandlerTest {
     }
 
     @Test
-    fun `unlinked pt-admin identity with bootstrap return path stores pending onboarding session`() {
+    fun `unlinked pt-admin identity redirects to admin login error without storing pending onboarding session`() {
         val manager = PendingOnboardingSessionManager()
         val initiationExchange = MockServerWebExchange.builder(
             MockServerHttpRequest.get("https://api.example.test/oauth2/authorization/pt-admin")
-                .queryParam("returnTo", "/bootstrap")
+                .queryParam("returnTo", "/")
                 .build(),
         ).build()
         startAdminAuthorization(initiationExchange)
         val session = requireNotNull(initiationExchange.session.block())
-
-        val contextKey = WebSessionServerSecurityContextRepository.DEFAULT_SPRING_SECURITY_CONTEXT_ATTR_NAME
-        session.attributes[contextKey] = SecurityContextImpl()
 
         val callbackExchange = MockServerWebExchange.builder(
             MockServerHttpRequest.get("/login/oauth2/code/pt-admin?code=code&state=state").build(),
@@ -275,13 +271,10 @@ class BffLoginSuccessHandlerTest {
 
         assertEquals(HttpStatus.SEE_OTHER, callbackExchange.response.statusCode)
         assertEquals(
-            "https://admin.profiletailors.com/bootstrap",
+            "https://admin.profiletailors.com/login?error=local_principal_not_eligible",
             callbackExchange.response.headers.location.toString(),
         )
-        assertNull(session.attributes[contextKey])
-        val stored = runBlocking { manager.read(callbackExchange, "pt-admin") }
-        assertNotNull(stored)
-        assertEquals("owner@profiletailors.com", stored?.email)
+        assertNull(runBlocking { manager.read(callbackExchange, "pt-admin") })
         assertNull(runBlocking { manager.read(callbackExchange, "pt-app") })
     }
 

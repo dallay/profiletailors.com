@@ -303,23 +303,18 @@ Keycloak owns human authentication through the BFF; local human password and ref
 must be retired. The BFF uses `GET /api/auth/csrf` for CSRF tokens and the admin identity-link
 workflow is `POST /api/admin/users/{principalId}/identity-link`, governed by ADR-0036.
 
-### Initial platform-owner bootstrap
+### Initial platform-owner setup (Keycloak-first JIT provisioning)
 
-<!-- coderabbit-ai-generated:v1 -->
+Per [ADR-0040](./adr/0040-keycloak-first-platform-and-workspace-authorization.md), Keycloak is the
+source of truth for platform roles (`PLATFORM_OWNER`, `PLATFORM_OPERATOR`, `SUPPORT_AGENT`,
+`AUDITOR`) on the `pt-admin` client. There is no CLI bootstrap command or `/api/bootstrap/*`
+endpoint.
 
-<!-- coderabbit-ai-generated-section:v1:dd2bf70c37761fd722f535642410949a86fcd5ad45969f29789a8fe8ac2d2b4b -->
-
-| Endpoint | Purpose | Exposure |
-|---|---|---|
-| `GET /api/bootstrap/requirements` | Return only the current Terms version | Public |
-| `POST /api/bootstrap/complete` | Claim the invitation with a verified Keycloak identity and record current `PLATFORM` Terms acceptance | Requires a pending `pt-admin` session and a valid invitation token |
-
-Invitation issuance is available only through the explicit `platform-admin-bootstrap` container
-command. The recipient verifies their identity through Keycloak. The claim commits the principal,
-identity link, consent, owner role, and audit record in one transaction. The BFF then promotes the
-session. If promotion fails, the recipient can sign in again to access the admin dashboard.
-
-<!-- /coderabbit-ai-generated:v1 -->
+When a Keycloak user authenticates through `pt-admin` with a verified email, `acr=2` (MFA), and a
+recognized `pt-admin` client role, `AdminOperatorJitProvisioningService` atomically provisions the
+local `principals`, `user_identities`, and approved `external_identity_links` rows on first login.
+Unlinked `pt-admin` logins without a recognized platform role, verified email, or `acr=2` fail
+closed. See [Platform Admin First-Owner Setup](../infrastructure/platform-admin-bootstrap.md).
 
 ### What it proves
 

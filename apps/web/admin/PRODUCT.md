@@ -12,11 +12,11 @@ Vue 3 SPA (Vue Router 5, Pinia), shadcn-vue + Tailwind CSS 4, vue-i18n, Zod, Vit
 
 ## Users
 
-Platform operator (Yuniel Acosta, the sole admin at early-access stage). Used for internal waitlist management, user administration, and audit review. The only public route is `/bootstrap`, which accepts terminal-issued recipient invitations and does not expose issuance or status.
+Platform operator (Yuniel Acosta, the sole admin at early-access stage). Used for internal waitlist management, user administration, and audit review. Access is gated by Keycloak `pt-admin` MFA (`acr=2`) and `pt-admin` client roles per ADR-0040.
 
 ## Product Purpose
 
-Give the operator the tools to manage early-access operations: review waitlist signups, inspect user accounts, manage platform permissions, and audit system activity. The token-scoped `/bootstrap` route completes the first platform-owner setup. This remains an operations tool, not a user-facing product.
+Give the operator the tools to manage early-access operations: review waitlist signups, inspect user accounts, manage platform permissions, and audit system activity. This remains an operations tool, not a user-facing product.
 
 ## Positioning
 
@@ -25,7 +25,7 @@ Internal tooling with the same visual language as the dashboard app. No differen
 ## Operating Context
 
 - Accessed via a separate portless app (`pt-admin.localhost`) — distinct from the user-facing dashboard app
-- The production admin origin is configured per installation; bootstrap links use `SMP_ADMIN_PUBLIC_ORIGIN`
+- The production admin origin is configured per installation via `SMP_ADMIN_PUBLIC_ORIGIN`
 - Requires platform-level permission (`platform.*` scope) in addition to regular auth
 - After cutover, human login starts through the admin's separate `pt-admin` BFF initiation. Provider
   tokens do not enter browser JavaScript; authenticated browser state uses an HttpOnly session
@@ -49,8 +49,7 @@ Internal tooling with the same visual language as the dashboard app. No differen
 **Constraints:**
 
 - No customer self-service or public platform administration
-- `/bootstrap` is limited to invitation recipient completion via Keycloak (`pt-admin` MFA) claim-by-token; it does not issue invitations, collect local passwords, or expose invitation status
-- The bootstrap invitation is delivered only through one-time terminal output; claiming it with a verified matching Keycloak email creates the local principal, approved `external_identity_links` entry, terms consent, and Platform Owner role atomically
+- Initial and subsequent operators are provisioned Just-In-Time on first `pt-admin` Keycloak login when they hold a verified email, `acr=2` MFA, and a recognized `pt-admin` client role (`PLATFORM_OWNER`, `PLATFORM_OPERATOR`, `SUPPORT_AGENT`, or `AUDITOR`)
 - No multi-admin support at early-access stage
 
 ## Brand Commitments

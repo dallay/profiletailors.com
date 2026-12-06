@@ -62,27 +62,6 @@ export type MessageSchema = {
     accessDeniedMessage: string
     notAuthenticated: string
   }
-  bootstrap: {
-    title: string
-    description: string
-    loading: string
-    requirementsUnavailable: string
-    signInPrompt: string
-    signInAction: string
-    verifiedAccount: string
-    termsVersion: string
-    termsAcceptance: string
-    submit: string
-    submitting: string
-    unavailable: string
-    genericError: string
-    invitationRequired: string
-    goToSignIn: string
-    tokenStorageUnavailable: string
-    signInAgain: string
-    completed: string
-    openDashboard: string
-  }
   dashboard: {
     title: string
     subtitle: string
