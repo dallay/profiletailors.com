@@ -146,7 +146,11 @@ object TestOidcProvider {
             subject = "bdd-${authorization.clientId}",
             email = "${authorization.clientId}@example.test",
         )
-        val accessToken = UUID.randomUUID().toString()
+        val accessToken = if (authorization.clientId == ADMIN_CLIENT_ID) {
+            adminAccessToken(identity)
+        } else {
+            UUID.randomUUID().toString()
+        }
         accessTokens[accessToken] = identity
         val jwt = idToken(authorization.clientId, identity, authorization.nonce)
         respond(
@@ -198,18 +202,29 @@ object TestOidcProvider {
                         .claim("auth_time", java.util.Date.from(now))
                         .claim("amr", listOf("otp"))
                 }
-                if (identity.clientRoles.isNotEmpty()) {
-                    builder.claim(
-                        "resource_access",
-                        mapOf(clientId to mapOf("roles" to identity.clientRoles.toList())),
-                    )
-                }
             }
             .build()
-        return SignedJWT(JWSHeader.Builder(JWSAlgorithm.RS256).keyID(KEY_ID).build(), claims)
+        return sign(claims)
+    }
+
+    private fun adminAccessToken(identity: Identity): String {
+        val now = Instant.now()
+        val claims = JWTClaimsSet.Builder()
+            .issuer(requireIssuer())
+            .subject(identity.subject)
+            .jwtID(UUID.randomUUID().toString())
+            .claim("azp", ADMIN_CLIENT_ID)
+            .claim("resource_access", mapOf(ADMIN_CLIENT_ID to mapOf("roles" to identity.clientRoles.toList())))
+            .issueTime(java.util.Date.from(now))
+            .expirationTime(java.util.Date.from(now.plusSeconds(300)))
+            .build()
+        return sign(claims)
+    }
+
+    private fun sign(claims: JWTClaimsSet): String =
+        SignedJWT(JWSHeader.Builder(JWSAlgorithm.RS256).keyID(KEY_ID).build(), claims)
             .apply { sign(RSASSASigner(signingKey)) }
             .serialize()
-    }
 
     private fun basicCredentials(exchange: HttpExchange): Pair<String?, String?> {
         val header = exchange.requestHeaders.getFirst("Authorization") ?: return null to null

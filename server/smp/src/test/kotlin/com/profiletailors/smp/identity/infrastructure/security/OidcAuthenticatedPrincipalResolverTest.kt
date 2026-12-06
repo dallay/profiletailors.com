@@ -1,8 +1,12 @@
 package com.profiletailors.smp.identity.infrastructure.security
 
 import com.profiletailors.common.domain.context.PrincipalType
+import com.profiletailors.common.domain.persistence.AtomicTransactionRunner
+import com.profiletailors.smp.identity.application.AdminOperatorJitProvisioningService
+import com.profiletailors.smp.identity.application.EmailVerificationTokenData
 import com.profiletailors.smp.identity.application.ExternalIdentityLinkGateway
 import com.profiletailors.smp.identity.application.ExternalIdentityResolutionService
+import com.profiletailors.smp.identity.application.IdentityRegistrationGateway
 import com.profiletailors.smp.identity.application.PrincipalIdentityLookup
 import com.profiletailors.smp.identity.application.VerifiedEmailSyncResult
 import com.profiletailors.smp.identity.domain.EmailStatus
@@ -105,6 +109,94 @@ class OidcAuthenticatedPrincipalResolverTest {
         assertEquals("oidc:user-1", principal.context.subject)
     }
 
+    @Test
+    fun `provisions an unlinked pt-admin operator JIT when Keycloak grants a platform role and acr 2`() = runTest {
+        val linkGateway = LinkGateway(linked = false)
+        val identityLookup = IdentityLookup()
+        val jitService = AdminOperatorJitProvisioningService(
+            externalIdentityLinkGateway = linkGateway,
+            principalIdentityLookup = identityLookup,
+            identityRegistrationGateway = NoOpRegistrationGateway(),
+            transactionRunner = object : AtomicTransactionRunner {
+                override suspend fun <T : Any> runAtomically(block: suspend () -> T): T = block()
+            },
+        )
+        val resolver = OidcAuthenticatedPrincipalResolver(
+            externalIdentityResolutionService = ExternalIdentityResolutionService(linkGateway, identityLookup),
+            expectedIssuer = issuer,
+            adminOperatorJitProvisioningService = jitService,
+        )
+        val adminToken = oidcIdToken(audience = listOf("pt-admin"), azp = "pt-admin", acr = "2")
+        val accessClaims = mapOf("resource_access" to mapOf("pt-admin" to mapOf("roles" to listOf("PLATFORM_OWNER"))))
+
+        val principal = resolver.resolveOrThrowUnlinked(
+            "pt-admin",
+            DefaultOidcUser(emptyList(), adminToken),
+            accessClaims,
+        )
+
+        assertEquals("oidc:user-1", principal.context.subject)
+        assertEquals(setOf("PLATFORM_OWNER"), principal.context.platformRoles)
+        assertEquals(1, linkGateway.createdCount)
+    }
+
+    @Test
+    fun `rejects an unlinked pt-admin user without a recognized platform role`() = runTest {
+        val linkGateway = LinkGateway(linked = false)
+        val identityLookup = IdentityLookup()
+        val jitService = AdminOperatorJitProvisioningService(
+            externalIdentityLinkGateway = linkGateway,
+            principalIdentityLookup = identityLookup,
+            identityRegistrationGateway = NoOpRegistrationGateway(),
+            transactionRunner = object : AtomicTransactionRunner {
+                override suspend fun <T : Any> runAtomically(block: suspend () -> T): T = block()
+            },
+        )
+        val resolver = OidcAuthenticatedPrincipalResolver(
+            externalIdentityResolutionService = ExternalIdentityResolutionService(linkGateway, identityLookup),
+            expectedIssuer = issuer,
+            adminOperatorJitProvisioningService = jitService,
+        )
+        val adminToken = oidcIdToken(audience = listOf("pt-admin"), azp = "pt-admin", acr = "2")
+
+        val exception = assertFailsWith<OAuth2AuthenticationException> {
+            resolver.resolveOrThrowUnlinked("pt-admin", DefaultOidcUser(emptyList(), adminToken))
+        }
+
+        assertEquals("local_principal_not_eligible", exception.error.errorCode)
+        assertEquals(0, linkGateway.createdCount)
+    }
+
+    @Test
+    fun `linked admin identity still requires verified email and a recognized access token role`() = runTest {
+        val identityLookup = IdentityLookup()
+        val resolver = resolver(identityLookup)
+        val verified = DefaultOidcUser(
+            emptyList(),
+            oidcIdToken(audience = listOf("pt-admin"), azp = "pt-admin", acr = "2"),
+        )
+        val unverified = DefaultOidcUser(
+            emptyList(),
+            oidcIdToken(audience = listOf("pt-admin"), azp = "pt-admin", acr = "2", emailVerified = false),
+        )
+        val recognized = mapOf("resource_access" to mapOf("pt-admin" to mapOf("roles" to listOf("SUPPORT_AGENT"))))
+        val unknown = mapOf("resource_access" to mapOf("pt-admin" to mapOf("roles" to listOf("UNKNOWN_ROLE"))))
+
+        for ((user, claims) in listOf(verified to unknown, unverified to recognized)) {
+            val directFailure = assertFailsWith<OAuth2AuthenticationException> {
+                resolver.resolve("pt-admin", user, claims)
+            }
+            val callbackFailure = assertFailsWith<OAuth2AuthenticationException> {
+                resolver.resolveOrThrowUnlinked("pt-admin", user, claims)
+            }
+            assertEquals("local_principal_not_eligible", directFailure.error.errorCode)
+            assertEquals("local_principal_not_eligible", callbackFailure.error.errorCode)
+        }
+        assertEquals(0, identityLookup.findByPrincipalIdCalls)
+        val principal = resolver.resolveOrThrowUnlinked("pt-admin", verified, recognized)
+        assertEquals("principal-1", principal.context.principalId)
+    }
+
     private fun resolver(identityLookup: IdentityLookup, linked: Boolean = true): OidcAuthenticatedPrincipalResolver =
         OidcAuthenticatedPrincipalResolver(
             ExternalIdentityResolutionService(LinkGateway(linked), identityLookup),
@@ -140,16 +232,44 @@ class OidcAuthenticatedPrincipalResolverTest {
         DefaultOidcUser(emptyList(), oidcIdToken(email = email, emailVerified = emailVerified))
 
     private class LinkGateway(private val linked: Boolean) : ExternalIdentityLinkGateway {
+        var createdCount = 0
+
         override suspend fun findByIssuerAndSubject(issuer: String, subject: String) = if (linked) {
             listOf(ExternalIdentityLink(issuer, subject, "principal-1", ExternalIdentityLinkStatus.APPROVED))
         } else {
             emptyList()
         }
 
-        override suspend fun create(issuer: String, subject: String, principalId: String) = Unit
+        override suspend fun create(issuer: String, subject: String, principalId: String) {
+            createdCount += 1
+        }
 
         override suspend fun synchronizeVerifiedEmail(principalId: String, email: String) =
             VerifiedEmailSyncResult.UNCHANGED
+    }
+
+    private class NoOpRegistrationGateway : IdentityRegistrationGateway {
+        override suspend fun createUserIdentity(
+            principalId: String,
+            subject: String,
+            email: String,
+            username: String,
+            provider: String?,
+            displayIdentity: String,
+            emailStatus: EmailStatus,
+        ) = Unit
+
+        override suspend fun createEmailVerificationToken(email: String, tokenHash: String, expiresAt: Instant) = Unit
+
+        override suspend fun verifyEmailToken(tokenHash: String): EmailVerificationTokenData? = null
+
+        override suspend fun markTokenUsed(tokenHash: String, now: Instant) = false
+
+        override suspend fun updateEmailStatus(email: String, emailStatus: EmailStatus) = Unit
+
+        override suspend fun invalidateEmailTokens(email: String) = Unit
+
+        override suspend fun findActiveTokenByEmail(email: String): EmailVerificationTokenData? = null
     }
 
     private class IdentityLookup(private val accountState: String = "ACTIVE") : PrincipalIdentityLookup {

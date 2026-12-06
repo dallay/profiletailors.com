@@ -28,7 +28,7 @@ flowchart LR
 - Confidential OIDC client, `fullScopeAllowed = false`.
 - `Minimum ACR Value = 2` (`browser-admin-mfa` flow).
 - Client roles: `PLATFORM_OWNER`, `PLATFORM_OPERATOR`, `SUPPORT_AGENT`, `AUDITOR`.
-- Client scope mapper ensures `resource_access["pt-admin"].roles` is readable by the BFF (from `access_token` or `id_token`/`userinfo`).
+- Client scope mapper emits `resource_access["pt-admin"].roles` in the access token only. The BFF does not read platform roles from the ID token or UserInfo.
 
 ### 2.2 `pt-app` Client & `organization` Scope
 - Confidential OIDC client, `fullScopeAllowed = false`.

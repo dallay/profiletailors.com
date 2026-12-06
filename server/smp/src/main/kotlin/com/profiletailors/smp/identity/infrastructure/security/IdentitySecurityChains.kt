@@ -89,7 +89,6 @@ class IdentitySecurityChains(
             .pathMatchers(
                 HttpMethod.POST,
                 "/api/auth/logout",
-                "/api/bootstrap/complete",
                 "/api/invitations/accept",
                 "/logout/connect/back-channel/*",
             ).permitAll()
@@ -107,7 +106,6 @@ class IdentitySecurityChains(
             "/api/media/assets/*/preview",
             "/api/media/assets/*/content",
             "/api/media/proxy",
-            "/api/bootstrap/requirements",
             "/{shortCode:[0-9A-Za-z]{1,32}}",
         )
 
@@ -119,7 +117,6 @@ class IdentitySecurityChains(
             "/api/auth/resend-verification",
             "/api/auth/forgot-password",
             "/api/auth/reset-password",
-            "/api/bootstrap/complete",
         )
     }
 }

@@ -2,9 +2,10 @@
 
 - Status: Accepted
 - Date: 2026-12-02
+- Last revised: 2026-12-06
 - Decision owners: @yacosta738
 - Scope: `server/smp` (`identity`, `tenancy`, `authorization`, `credentials`, `platformadmin`), Keycloak realm configuration (`pt-app`, `pt-admin`)
-- Supersedes: Partially amends [ADR-0035](./0035-keycloak-human-authentication-bff.md) Decision #4 (authorization ownership)
+- Supersedes: Partially amends [ADR-0035](./0035-keycloak-human-authentication-bff.md) Decision #4 (authorization ownership); replaces [ADR-0039](./0039-keycloak-claim-by-token-onboarding.md) Decision #3 and amends Decisions #4 and #7 for `pt-admin` only
 - Superseded by: None
 - Related:
   - OpenSpec: [Keycloak-first IAM delegation](../../../.agents/sdd/changes/keycloak-first-iam-delegation/proposal.md), [Technical design](../../../.agents/sdd/changes/keycloak-first-iam-delegation/design.md)
@@ -42,6 +43,11 @@ Because Profile Tailors is currently in single-user pre-launch on a resettable V
 1. **Delegate Platform RBAC to Keycloak (`pt-admin` client roles):**
    - `PLATFORM_OWNER`, `PLATFORM_OPERATOR`, `SUPPORT_AGENT`, and `AUDITOR` MUST be defined as client roles on the `pt-admin` OIDC client and assigned in Keycloak.
    - `server/smp` MUST map validated `pt-admin` client roles to static `PlatformPermission` sets via `PLATFORM_ROLE_PERMISSIONS` in `platformadmin.domain`.
+   - `pt-admin` sign-in MUST require a verified, nonblank email, `acr=2`, and a recognized client role
+     from the access token. On first sign-in, create the eligible operator's local principal and
+     approved `(issuer, sub)` link atomically under ADR-0039 Decision #4. Keycloak grants the owner
+     role and supplies its assignment audit evidence; ADR-0039 Decision #7 defines the separate
+     consent and audit obligations.
    - The local `platform_role_assignments` table and local operator role-mutation persistence MUST be retired once the Keycloak adapter is cut over.
 
 2. **Delegate Workspace RBAC and Organization Membership to Keycloak 26.8+ Organizations:**

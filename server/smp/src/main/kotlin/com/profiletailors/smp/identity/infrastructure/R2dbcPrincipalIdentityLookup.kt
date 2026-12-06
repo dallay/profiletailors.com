@@ -34,6 +34,19 @@ class R2dbcPrincipalIdentityLookup(private val databaseClient: DatabaseClient) :
         .one()
         .awaitSingleOrNull()
 
+    override suspend fun isNormalizedEmailOccupied(normalizedEmail: String): Boolean = databaseClient.sql(
+        """
+        SELECT EXISTS (
+            SELECT 1 FROM user_identities
+            WHERE lower(regexp_replace(email, '^[[:space:]]+|[[:space:]]+$', '', 'g')) = :email
+        ) AS occupied
+        """.trimIndent(),
+    )
+        .bind("email", normalizedEmail)
+        .map { row, _ -> row.get("occupied", Boolean::class.javaObjectType) == true }
+        .one()
+        .awaitSingleOrNull() == true
+
     override suspend fun findByPrincipalId(principalId: String): PrincipalIdentityFacts? = databaseClient.sql(
         """
             SELECT p.id,

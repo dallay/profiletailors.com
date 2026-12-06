@@ -177,7 +177,6 @@ class BffLoginFailureHandler(
         val unlinked = exception as? UnlinkedOidcIdentityException ?: return null
         val clientId = unlinked.registrationId
         val allowedPrefix = when (clientId) {
-            ADMIN_OIDC_CLIENT_ID -> BOOTSTRAP_RETURN_PATH_PREFIX
             APP_OIDC_CLIENT_ID -> INVITATION_RETURN_PATH_PREFIX
             else -> null
         }
@@ -211,7 +210,6 @@ class BffLoginFailureHandler(
 
     private companion object {
         const val ADMIN_CALLBACK_PATH = "/login/oauth2/code/pt-admin"
-        const val BOOTSTRAP_RETURN_PATH_PREFIX = "/bootstrap"
         const val INVITATION_RETURN_PATH_PREFIX = "/invitations/accept"
         const val DEFAULT_ERROR_CODE = "authentication_failed"
         val SAFE_ERROR_CODES = setOf(

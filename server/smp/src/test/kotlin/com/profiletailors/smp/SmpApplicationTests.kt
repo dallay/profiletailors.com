@@ -117,27 +117,6 @@ class SmpApplicationTests {
         }
     }
 
-    @Test
-    fun bootstrapRequirementsArePublicAndExposeOnlyCurrentTermsVersion() {
-        webTestClient.get().uri("/api/bootstrap/requirements")
-            .exchange()
-            .expectStatus().isOk
-            .expectBody()
-            .jsonPath("$.currentTermsVersion").isEqualTo("terms-v1.0.0")
-            .jsonPath("$.invitation").doesNotExist()
-            .jsonPath("$.email").doesNotExist()
-    }
-
-    @Test
-    fun normalApplicationContextDoesNotLoadBootstrapCliConfiguration() {
-        check(!applicationContext.containsBean("bootstrapConnectionFactory"))
-        check(
-            applicationContext.getBeansOfType(
-                com.profiletailors.smp.platformadmin.application.IssueBootstrapInvitationHandler::class.java,
-            ).isEmpty(),
-        )
-    }
-
     companion object {
         @Container
         @JvmStatic

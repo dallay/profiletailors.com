@@ -1,5 +1,6 @@
 package com.profiletailors.smp.identity.integration
 
+import com.profiletailors.smp.identity.application.PrincipalSubjectConflictException
 import com.profiletailors.smp.identity.domain.EmailStatus
 import com.profiletailors.smp.identity.infrastructure.R2dbcIdentityRegistrationGateway
 import com.profiletailors.smp.integration.support.PostgresDatabaseTestBase
@@ -9,10 +10,12 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.springframework.dao.DuplicateKeyException
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import java.sql.DriverManager
 import java.util.UUID
+import kotlin.test.assertFailsWith
 
 @Testcontainers
 @Tag("postgres")
@@ -28,7 +31,8 @@ class NativeUuidPrincipalPostgresTest : PostgresDatabaseTestBase() {
                 statement.execute("DROP TABLE principals CASCADE")
                 statement.execute(
                     "CREATE TABLE principals (id UUID PRIMARY KEY, principal_type TEXT, subject TEXT, " +
-                        "provider TEXT, display_identity TEXT)",
+                        "provider TEXT, display_identity TEXT, CONSTRAINT uq_principals_type_subject_provider " +
+                        "UNIQUE (principal_type, subject, provider))",
                 )
                 statement.execute(
                     "CREATE TABLE user_identities (principal_id UUID REFERENCES principals(id), email TEXT, " +
@@ -37,12 +41,13 @@ class NativeUuidPrincipalPostgresTest : PostgresDatabaseTestBase() {
             }
         }
         val id = UUID.randomUUID()
-        R2dbcIdentityRegistrationGateway(databaseClient).createUserIdentity(
+        val gateway = R2dbcIdentityRegistrationGateway(databaseClient)
+        gateway.createUserIdentity(
             id.toString(),
             "external-subject",
             "person@example.test",
             "person",
-            null,
+            "issuer",
             "person",
             EmailStatus.PENDING,
         )
@@ -51,5 +56,28 @@ class NativeUuidPrincipalPostgresTest : PostgresDatabaseTestBase() {
             .map { row, _ -> requireNotNull(row.get("principal_id", UUID::class.java)) }
             .one().awaitSingle()
         assertEquals(id, stored)
+
+        assertFailsWith<PrincipalSubjectConflictException> {
+            gateway.createUserIdentity(
+                UUID.randomUUID().toString(),
+                "external-subject",
+                "second@example.test",
+                "second",
+                "issuer",
+                "second",
+                EmailStatus.VERIFIED,
+            )
+        }
+        assertFailsWith<DuplicateKeyException> {
+            gateway.createUserIdentity(
+                id.toString(),
+                "different-subject",
+                "third@example.test",
+                "third",
+                "issuer",
+                "third",
+                EmailStatus.VERIFIED,
+            )
+        }
     }
 }

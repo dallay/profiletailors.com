@@ -10,6 +10,7 @@ import com.profiletailors.smp.credentials.application.FederatedTokenValidator
 import com.profiletailors.smp.credentials.application.RefreshSessionProperties
 import com.profiletailors.smp.credentials.application.ServiceAccountCredentialFailureReason
 import com.profiletailors.smp.credentials.application.ServiceAccountCredentialNotActiveException
+import com.profiletailors.smp.identity.application.AdminOperatorJitProvisioningService
 import com.profiletailors.smp.identity.application.ExternalIdentityResolutionService
 import com.profiletailors.smp.identity.infrastructure.ApiKeyAuthenticatedPrincipalMaterializer
 import com.profiletailors.smp.identity.infrastructure.JwtAuthenticatedPrincipalMaterializer
@@ -208,10 +209,12 @@ class IdentitySecurityConfiguration {
     @Bean
     fun oidcPrincipalResolver(
         externalIdentityResolutionService: ExternalIdentityResolutionService,
+        adminOperatorJitProvisioningService: AdminOperatorJitProvisioningService,
         @Value("\${spring.security.oauth2.client.provider.keycloak.issuer-uri}") issuer: String,
     ): OidcAuthenticatedPrincipalResolver = OidcAuthenticatedPrincipalResolver(
-        externalIdentityResolutionService,
-        issuer,
+        externalIdentityResolutionService = externalIdentityResolutionService,
+        expectedIssuer = issuer,
+        adminOperatorJitProvisioningService = adminOperatorJitProvisioningService,
     )
 
     @Bean

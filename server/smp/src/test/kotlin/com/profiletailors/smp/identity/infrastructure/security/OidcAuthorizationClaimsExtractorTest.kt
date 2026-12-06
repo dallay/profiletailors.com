@@ -11,28 +11,24 @@ class OidcAuthorizationClaimsExtractorTest {
     private val extractor = OidcAuthorizationClaimsExtractor()
 
     @Test
-    fun `extracts pt-admin platform roles when registration is pt-admin and acr is 2`() {
+    fun `ignores platform roles from the ID token`() {
         val oidcUser = oidcUser(
             claims = mapOf(
                 "acr" to "2",
-                "resource_access" to mapOf(
-                    "pt-admin" to mapOf("roles" to listOf("PLATFORM_OWNER", "AUDITOR")),
-                    "pt-app" to mapOf("roles" to listOf("WORKSPACE_OWNER")),
-                ),
+                "resource_access" to mapOf("pt-admin" to mapOf("roles" to listOf("PLATFORM_OWNER"))),
             ),
         )
 
-        val roles = extractor.extractPlatformRoles("pt-admin", oidcUser)
-
-        assertEquals(setOf("PLATFORM_OWNER", "AUDITOR"), roles)
+        assertEquals(emptySet<String>(), extractor.extractPlatformRoles("pt-admin", oidcUser))
     }
 
     @Test
-    fun `falls back to access token claims for pt-admin platform roles`() {
+    fun `reads only pt-admin roles from the access token`() {
         val oidcUser = oidcUser(claims = mapOf("acr" to "2"))
         val accessTokenClaims = mapOf<String, Any>(
             "resource_access" to mapOf(
                 "pt-admin" to mapOf("roles" to listOf("PLATFORM_OPERATOR")),
+                "pt-app" to mapOf("roles" to listOf("WORKSPACE_OWNER")),
             ),
         )
 
@@ -43,21 +39,14 @@ class OidcAuthorizationClaimsExtractorTest {
 
     @Test
     fun `rejects platform roles when acr is not 2 or registration is pt-app`() {
-        val lowAcrAdmin = oidcUser(
-            claims = mapOf(
-                "acr" to "1",
-                "resource_access" to mapOf("pt-admin" to mapOf("roles" to listOf("PLATFORM_OWNER"))),
-            ),
-        )
-        val appUser = oidcUser(
-            claims = mapOf(
-                "acr" to "2",
-                "resource_access" to mapOf("pt-admin" to mapOf("roles" to listOf("PLATFORM_OWNER"))),
-            ),
+        val lowAcrAdmin = oidcUser(claims = mapOf("acr" to "1"))
+        val appUser = oidcUser(claims = mapOf("acr" to "2"))
+        val accessTokenClaims = mapOf(
+            "resource_access" to mapOf("pt-admin" to mapOf("roles" to listOf("PLATFORM_OWNER"))),
         )
 
-        assertEquals(emptySet<String>(), extractor.extractPlatformRoles("pt-admin", lowAcrAdmin))
-        assertEquals(emptySet<String>(), extractor.extractPlatformRoles("pt-app", appUser))
+        assertEquals(emptySet<String>(), extractor.extractPlatformRoles("pt-admin", lowAcrAdmin, accessTokenClaims))
+        assertEquals(emptySet<String>(), extractor.extractPlatformRoles("pt-app", appUser, accessTokenClaims))
     }
 
     @Test

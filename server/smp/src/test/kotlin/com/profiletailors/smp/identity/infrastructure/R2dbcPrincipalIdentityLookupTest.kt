@@ -8,6 +8,7 @@ import kotlinx.coroutines.reactor.awaitSingle
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -40,7 +41,7 @@ class R2dbcPrincipalIdentityLookupTest : PostgresDatabaseTestBase() {
         databaseClient.sql(
             """
             INSERT INTO user_identities (principal_id, email, username)
-            VALUES ('00000000-0000-0000-0000-000000000011', 'yuniel@example.com', 'yuniel')
+            VALUES ('00000000-0000-0000-0000-000000000011', '  Yuniel@Example.Com  ', 'yuniel')
             """.trimIndent(),
         ).fetch().rowsUpdated().awaitSingle()
 
@@ -53,7 +54,8 @@ class R2dbcPrincipalIdentityLookupTest : PostgresDatabaseTestBase() {
         requireNotNull(facts)
         assertEquals("00000000-0000-0000-0000-000000000011", facts.principalId)
         assertEquals(PrincipalType.USER, facts.principalType)
-        assertEquals("yuniel@example.com", facts.email)
+        assertEquals("  Yuniel@Example.Com  ", facts.email)
+        assertTrue(lookup.isNormalizedEmailOccupied("yuniel@example.com"))
         assertEquals("yuniel", facts.username)
         assertEquals("yuniel", facts.displayIdentity)
     }
