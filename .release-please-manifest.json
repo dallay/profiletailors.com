@@ -1,6 +1,6 @@
 {
   "apps/web/marketing": "0.2.28",
   "apps/web/app": "0.3.23",
-  "apps/web/admin": "0.0.22",
+  "apps/web/admin": "0.0.23",
   "server/smp": "0.5.21"
 }

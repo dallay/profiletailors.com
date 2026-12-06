@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.23](https://github.com/dallay/profiletailors.com/compare/admin@v0.0.22...admin@v0.0.23) (2026-12-06)
+
+
+### Features
+
+* **iam:** provision pt-admin operators JIT from Keycloak and retire CLI bootstrap ([#1506](https://github.com/dallay/profiletailors.com/issues/1506)) ([3c47239](https://github.com/dallay/profiletailors.com/commit/3c47239e154eff26ad998160ccec802f1622a7ca))
+
 ## [0.0.22](https://github.com/dallay/profiletailors.com/compare/admin@v0.0.21...admin@v0.0.22) (2026-12-05)
 
 
