@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.21](https://github.com/dallay/profiletailors.com/compare/smp@v0.5.20...smp@v0.5.21) (2026-12-06)
+
+
+### Features
+
+* **iam:** provision pt-admin operators JIT from Keycloak and retire CLI bootstrap ([#1506](https://github.com/dallay/profiletailors.com/issues/1506)) ([3c47239](https://github.com/dallay/profiletailors.com/commit/3c47239e154eff26ad998160ccec802f1622a7ca))
+
 ## [0.5.20](https://github.com/dallay/profiletailors.com/compare/smp@v0.5.19...smp@v0.5.20) (2026-12-05)
 
 
