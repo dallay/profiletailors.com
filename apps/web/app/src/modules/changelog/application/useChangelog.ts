@@ -32,6 +32,7 @@ export type UseChangelogResult = {
   markAsRead: () => void
   selectPrevious: () => void
   selectNext: () => void
+  selectIndex: (index: number) => void
 }
 
 const DEFAULT_MARKETING_ORIGIN = 'https://profiletailors.com'
@@ -201,6 +202,12 @@ export function useChangelog(options: UseChangelogOptions = {}): UseChangelogRes
     }
   }
 
+  function selectIndex(index: number): void {
+    if (index >= 0 && index < entries.value.length) {
+      activeIndex.value = index
+    }
+  }
+
   if (options.autoFetch !== false) {
     watch(
       currentLocale,
@@ -226,5 +233,6 @@ export function useChangelog(options: UseChangelogOptions = {}): UseChangelogRes
     markAsRead,
     selectPrevious,
     selectNext,
+    selectIndex,
   }
 }

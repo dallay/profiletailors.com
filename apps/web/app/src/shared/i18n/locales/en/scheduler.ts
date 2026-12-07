@@ -16,6 +16,12 @@ export default {
   tags: 'Tags',
   newPost: 'New Post',
   noChannelTitle: 'Connect a channel before creating posts.',
+  noChannelDescription:
+    'Connect at least one social channel (LinkedIn or Threads) before creating or scheduling posts.',
+  noChannelBannerDescription:
+    'Connect a social channel from the sidebar to start creating and scheduling posts.',
+  connectChannelAction: 'Connect channel',
+  dismissAction: 'Not now',
   connectChannels: 'Connect Channels',
   moreChannels: 'More channels',
   list: 'List',

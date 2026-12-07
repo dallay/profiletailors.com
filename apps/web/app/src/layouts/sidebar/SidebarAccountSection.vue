@@ -1,256 +1,261 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { LogOut, Settings } from '@lucide/vue'
-import { usePopoverDismissal } from '@profiletailors/vue-ui/composables/usePopoverDismissal'
+import { ChevronsUpDown, Globe, LogOut, Moon, Settings, Sun } from '@lucide/vue'
+import { VersionBadge } from '@profiletailors/vue-ui'
 import { useSettingsStore } from '@modules/settings/infrastructure/settings.store'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 
-defineProps<{
-  user: {
-    displayName: string
-    email: string | null
-    initials: string
-    isRefreshing: boolean
-  }
-}>()
+interface ChangelogSummary {
+  readonly id: string
+  readonly title: string
+}
+
+const props = withDefaults(
+  defineProps<{
+    user: {
+      displayName: string
+      email: string | null
+      initials: string
+      isRefreshing: boolean
+    }
+    changelogEntries?: readonly ChangelogSummary[]
+    unreadChangelogCount?: number
+  }>(),
+  {
+    changelogEntries: () => [],
+    unreadChangelogCount: 0,
+  },
+)
 
 const emit = defineEmits<{
-  (e: 'openSettings'): void
-  (e: 'logout'): void
+  openSettings: []
+  openChangelog: [index?: number]
+  logout: []
 }>()
 
 const { t } = useI18n()
 const settings = useSettingsStore()
 const route = useRoute()
 
-const containerRef = ref<HTMLElement | null>(null)
-const triggerRef = ref<HTMLElement | null>(null)
-const menuRef = ref<HTMLElement | null>(null)
+const open = ref(false)
 
-const { open, toggle, close } = usePopoverDismissal({
-  container: containerRef,
-  trigger: triggerRef,
-  getRouteFullPath: () => route.fullPath,
-})
+const recentChangelogEntries = computed(() => props.changelogEntries.slice(0, 2))
 
-// Focus management for menu popover
-watch(open, async (isOpen) => {
-  if (isOpen) {
-    await nextTick()
-    const firstItem = menuRef.value?.querySelector<HTMLElement>('[role="menuitem"]')
-    firstItem?.focus()
-  }
-})
-
-function handleMenuKeydown(e: KeyboardEvent) {
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    e.preventDefault()
-    const items = Array.from(
-      menuRef.value?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [],
-    )
-    if (items.length === 0) return
-    const currentIndex = items.indexOf(document.activeElement as HTMLElement)
-    let nextIndex: number
-    if (currentIndex === -1) {
-      // Focus first item — roving tabindex: only this item is tabbable
-      items.forEach((item, i) => item.setAttribute('tabindex', i === 0 ? '0' : '-1'))
-      nextIndex = 0
-    } else {
-      nextIndex = e.key === 'ArrowDown'
-        ? (currentIndex + 1) % items.length
-        : (currentIndex - 1 + items.length) % items.length
+const themeModel = computed({
+  get: () => settings.currentTheme,
+  set: (value: string) => {
+    if (value === 'dark' || value === 'light') {
+      settings.setTheme(value)
     }
-    // Update roving tabindex: only the next item is tabbable
-    items.forEach((item, i) => item.setAttribute('tabindex', i === nextIndex ? '0' : '-1'))
-    items[nextIndex]?.focus()
-  }
-}
+  },
+})
+
+const localeModel = computed({
+  get: () => settings.currentLocale,
+  set: (value: string) => {
+    if (value === 'en' || value === 'es') {
+      settings.setLocale(value)
+    }
+  },
+})
+
+watch(
+  () => route.fullPath,
+  () => {
+    open.value = false
+  },
+)
 
 function onOpenSettings() {
   emit('openSettings')
-  close()
+  open.value = false
+}
+
+function onOpenChangelog(index?: number) {
+  emit('openChangelog', index)
+  open.value = false
 }
 
 function onLogout() {
   emit('logout')
-  close()
-}
-
-function segmentedControlClass(isActive: boolean) {
-  return isActive
-    ? 'bg-text-display text-bg-primary'
-    : 'text-text-secondary hover:text-text-display'
+  open.value = false
 }
 </script>
 
 <template>
-  <div
-    ref="containerRef"
-    class="relative min-w-0"
-  >
-      <div
-        v-if="open"
-        id="sidebar-account-menu"
-        ref="menuRef"
-        class="absolute right-0 bottom-full mb-2 w-full min-w-56 rounded-lg border border-border-subtle bg-bg-surface p-1.5 shadow-lg group-data-[collapsible=icon]:left-0"
-        role="menu"
-        @keydown="handleMenuKeydown"
+  <DropdownMenu v-model:open="open">
+    <DropdownMenuTrigger as-child>
+      <button
+        type="button"
+        data-testid="sidebar-account-trigger"
+        class="flex h-12 w-full min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0!"
       >
-      <div class="px-2 py-2">
-        <p class="truncate text-sm font-medium text-text-display">
-          {{ user.isRefreshing ? 'Refreshing session...' : user.displayName }}
-        </p>
-        <p class="truncate font-mono text-[10px] uppercase tracking-[0.14em] text-text-secondary">
-          {{ user.email || 'Session active' }}
-        </p>
-      </div>
-
-      <div class="my-2 border-t border-border-subtle" />
-
-      <div class="space-y-1">
-        <button
-          role="menuitem"
-          tabindex="-1"
-          class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-left text-sm text-text-secondary transition-colors hover:border-border-subtle hover:bg-bg-primary/70 hover:text-text-display"
-          type="button"
-          @click="onOpenSettings"
-        >
-          <Settings class="size-4 shrink-0" />
-          <span>Account settings</span>
-        </button>
-
-        <div class="rounded-xl border border-border-subtle bg-bg-primary/60 px-3 py-3">
-          <div class="flex items-center justify-between gap-3">
-            <div>
-              <p class="text-sm font-medium text-text-display">
-                {{ t('settings.themeLabel') }}
-              </p>
-              <p class="mt-1 text-xs leading-5 text-text-secondary">
-                {{ t('settings.themeDesc') }}
-              </p>
-            </div>
-
-            <div
-              class="inline-flex items-center rounded-full border border-border-visible bg-bg-surface p-0.5 font-mono text-[10px]"
-              role="radiogroup"
-              :aria-label="t('settings.themeLabel')"
-            >
-              <label
-                class="cursor-pointer rounded-full px-3 py-1.5 font-bold uppercase tracking-[0.14em] transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-text-display"
-                :class="segmentedControlClass(settings.currentTheme === 'dark')"
-              >
-                <input
-                  type="radio"
-                  name="theme"
-                  value="dark"
-                  :checked="settings.currentTheme === 'dark'"
-                  class="sr-only"
-                  @change="settings.setTheme('dark')"
-                />
-                {{ t('settings.themeDark') }}
-              </label>
-              <label
-                class="cursor-pointer rounded-full px-3 py-1.5 font-bold uppercase tracking-[0.14em] transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-text-display"
-                :class="segmentedControlClass(settings.currentTheme === 'light')"
-              >
-                <input
-                  type="radio"
-                  name="theme"
-                  value="light"
-                  :checked="settings.currentTheme === 'light'"
-                  class="sr-only"
-                  @change="settings.setTheme('light')"
-                />
-                {{ t('settings.themeLight') }}
-              </label>
-            </div>
-          </div>
+        <div class="relative shrink-0">
+          <Avatar class="size-8 rounded-lg">
+            <AvatarFallback class="rounded-lg bg-muted text-xs font-medium text-foreground">
+              {{ user.initials }}
+            </AvatarFallback>
+          </Avatar>
+          <span
+            v-if="unreadChangelogCount > 0"
+            data-testid="changelog-unread-dot"
+            class="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-primary ring-2 ring-sidebar"
+            aria-hidden="true"
+          />
         </div>
 
-        <div class="rounded-xl border border-border-subtle bg-bg-primary/60 px-3 py-3">
-          <div class="flex items-center justify-between gap-3">
-            <div>
-              <p class="text-sm font-medium text-text-display">
-                {{ t('settings.languageLabel') }}
-              </p>
-              <p class="mt-1 text-xs leading-5 text-text-secondary">
-                {{ t('settings.languageDesc') }}
-              </p>
-            </div>
+        <span class="sr-only">{{ user.displayName }}</span>
 
-            <div
-              class="inline-flex items-center rounded-full border border-border-visible bg-bg-surface p-0.5 font-mono text-[10px]"
-              role="radiogroup"
-              :aria-label="t('settings.languageLabel')"
-            >
-              <label
-                class="cursor-pointer rounded-full px-3 py-1.5 font-bold uppercase tracking-[0.14em] transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-text-display"
-                :class="segmentedControlClass(settings.currentLocale === 'en')"
-              >
-                <input
-                  type="radio"
-                  name="locale"
-                  value="en"
-                  :checked="settings.currentLocale === 'en'"
-                  class="sr-only"
-                  @change="settings.setLocale('en')"
-                />
-                EN
-              </label>
-              <label
-                class="cursor-pointer rounded-full px-3 py-1.5 font-bold uppercase tracking-[0.14em] transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-text-display"
-                :class="segmentedControlClass(settings.currentLocale === 'es')"
-              >
-                <input
-                  type="radio"
-                  name="locale"
-                  value="es"
-                  :checked="settings.currentLocale === 'es'"
-                  class="sr-only"
-                  @change="settings.setLocale('es')"
-                />
-                ES
-              </label>
-            </div>
-          </div>
+        <div class="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
+          <p class="truncate text-sm font-medium leading-tight text-sidebar-foreground">
+            {{ user.isRefreshing ? 'Refreshing session...' : user.displayName }}
+          </p>
+          <p class="truncate text-xs text-muted-foreground">
+            {{ user.email || 'Session active' }}
+          </p>
         </div>
 
-        <button
-          role="menuitem"
-          tabindex="-1"
-          class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-left text-sm text-text-secondary transition-colors hover:border-border-subtle hover:bg-bg-primary/70 hover:text-text-display"
-          type="button"
-          @click="onLogout"
-        >
-          <LogOut class="size-4 shrink-0" />
-          <span>Log Out</span>
-        </button>
-      </div>
-    </div>
+        <ChevronsUpDown
+          class="size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden"
+          aria-hidden="true"
+        />
+      </button>
+    </DropdownMenuTrigger>
 
-    <button
-      ref="triggerRef"
-      class="flex h-12 w-full min-w-0 items-center gap-2 rounded-xl border border-transparent px-3 py-2 text-left transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0!"
-      type="button"
-      aria-haspopup="menu"
-      :aria-expanded="open ? 'true' : 'false'"
-      aria-controls="sidebar-account-menu"
-      @click.stop="toggle"
+    <DropdownMenuContent
+      id="sidebar-account-menu"
+      side="top"
+      align="start"
+      :side-offset="8"
+      class="w-60"
     >
-      <div class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-bg-primary font-mono text-xs font-bold text-text-display">
-        {{ user.initials }}
-      </div>
-      <span class="sr-only">{{ user.displayName }}</span>
+      <DropdownMenuLabel class="font-normal">
+        <div class="flex flex-col gap-0.5">
+          <p class="truncate text-sm font-medium text-popover-foreground">
+            {{ user.isRefreshing ? 'Refreshing session...' : user.displayName }}
+          </p>
+          <p class="truncate text-xs text-muted-foreground">
+            {{ user.email || 'Session active' }}
+          </p>
+        </div>
+      </DropdownMenuLabel>
 
-      <div class="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
-        <p class="truncate text-sm font-medium text-text-display">
-          {{ user.displayName }}
-        </p>
-        <p class="truncate text-xs text-text-secondary">
-          {{ user.email || 'Session active' }}
-        </p>
+      <DropdownMenuSeparator />
+
+      <DropdownMenuGroup>
+        <DropdownMenuItem @select="onOpenSettings">
+          <Settings />
+          <span>Account settings</span>
+        </DropdownMenuItem>
+
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>
+            <Moon v-if="settings.currentTheme === 'dark'" />
+            <Sun v-else />
+            <span>{{ t('settings.themeLabel') }}</span>
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            <DropdownMenuRadioGroup v-model="themeModel">
+              <DropdownMenuRadioItem value="dark">
+                {{ t('settings.themeDark') }}
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="light">
+                {{ t('settings.themeLight') }}
+              </DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>
+            <Globe />
+            <span>{{ t('settings.languageLabel') }}</span>
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            <DropdownMenuRadioGroup v-model="localeModel">
+              <DropdownMenuRadioItem value="en">
+                English
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="es">
+                Español
+              </DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      </DropdownMenuGroup>
+
+      <DropdownMenuSeparator />
+
+      <DropdownMenuGroup>
+        <DropdownMenuLabel class="text-xs font-normal text-muted-foreground">
+          {{ t('changelog.whatsNew') }}
+        </DropdownMenuLabel>
+
+        <div class="relative flex flex-col">
+          <span
+            v-if="recentChangelogEntries.length > 0"
+            class="pointer-events-none absolute top-3.5 bottom-3.5 left-[13px] w-px border-l border-dashed border-border"
+            aria-hidden="true"
+          />
+
+          <DropdownMenuItem
+            v-for="(entry, index) in recentChangelogEntries"
+            :key="entry.id"
+            class="gap-2.5"
+            @select="onOpenChangelog(index)"
+          >
+            <span
+              class="relative z-10 size-1.5 shrink-0 rounded-full"
+              :class="index < unreadChangelogCount ? 'bg-foreground' : 'bg-muted-foreground/60'"
+              aria-hidden="true"
+            />
+            <span class="truncate">{{ entry.title }}</span>
+          </DropdownMenuItem>
+
+          <DropdownMenuItem
+            data-testid="changelog-trigger"
+            class="gap-2.5"
+            @select="onOpenChangelog(0)"
+          >
+            <span
+              class="relative z-10 size-1.5 shrink-0 rounded-full bg-muted-foreground/60"
+              aria-hidden="true"
+            />
+            <span>{{ t('changelog.fullChangelog') }}</span>
+          </DropdownMenuItem>
+        </div>
+      </DropdownMenuGroup>
+
+      <DropdownMenuSeparator />
+
+      <DropdownMenuGroup>
+        <DropdownMenuItem variant="destructive" @select="onLogout">
+          <LogOut />
+          <span>Log Out</span>
+        </DropdownMenuItem>
+      </DropdownMenuGroup>
+
+      <DropdownMenuSeparator />
+
+      <div class="px-2 py-1">
+        <VersionBadge />
       </div>
-    </button>
-  </div>
+    </DropdownMenuContent>
+  </DropdownMenu>
 </template>

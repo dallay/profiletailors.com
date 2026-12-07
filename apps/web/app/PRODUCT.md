@@ -76,7 +76,7 @@ Not a generic social media dashboard. Profile Tailors is a workspace for deliber
 ## Brand Commitments
 
 - Name: "Profile Tailors" (app shell shows product name, not app-level branding)
-- Aesthetic: `Undecided`; `.agents/DESIGN.md` is a legacy reference for existing implementation only
+- Aesthetic: shadcn-vue preset `a2YOAc` (`reka-vega`, Inter, neutral OKLCH surfaces with crimson primary accent), documented in `.agents/DESIGN.md`
 - Tone: functional, precise. No gamification, no celebration animations
 - No third-party branding in UI chrome — integrations show their own logos
 

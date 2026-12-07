@@ -1,5 +1,7 @@
 export const changelog = {
   trigger: 'Novedades',
+  whatsNew: 'Novedades',
+  fullChangelog: 'Registro completo',
   unreadBadge: '{count} nuevas',
   unreadSrOnly: '{count} novedades de producto sin leer',
   title: 'Registro de cambios',

@@ -1,7 +1,7 @@
 {
   "$schema": "https://shadcn-vue.com/schema.json",
-  "style": "reka-nova",
-  "font": "geist-sans",
+  "style": "reka-vega",
+  "font": "inter",
   "typescript": true,
   "tailwind": {
     "config": "",
@@ -12,7 +12,7 @@
   },
   "iconLibrary": "lucide",
   "rtl": false,
-  "pointer": false,
+  "pointer": true,
   "aliases": {
     "components": "@/components",
     "utils": "@/lib/utils",
@@ -20,7 +20,7 @@
     "lib": "@/lib",
     "composables": "@/composables"
   },
-  "menuColor": "default",
+  "menuColor": "default-translucent",
   "menuAccent": "subtle",
   "registries": {}
 }
