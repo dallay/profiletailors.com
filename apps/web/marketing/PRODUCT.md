@@ -20,7 +20,7 @@ Convert early-access prospects into waitlist registrations. Show a LinkedIn-firs
 
 ## Positioning
 
-Not another social media scheduler landing page. Profile Tailors is a focused, opinionated LinkedIn-first workspace for deliberate content: calendar, drafts, and review. Not an AI generator, not a 12-network suite. The Nothing-inspired aesthetic signals that restraint is a feature. Early access opens in waves; publishing integrations are still being validated.
+Not another social media scheduler landing page. Profile Tailors is a focused, opinionated LinkedIn-first workspace for deliberate content: calendar, drafts, and review. Not an AI generator, not a 12-network suite. The marketing surface makes the early-access scope clear while publishing integrations are being validated.
 
 ## Operating Context
 
@@ -56,9 +56,8 @@ legal/operational authorization to enable production collection.
 
 - Name: "Profile Tailors"
 - Tagline (future): "Schedule smarter. Post everywhere." Current marketing offer is LinkedIn-first.
-- Aesthetic: Nothing-inspired monochrome, dark-first; Swiss typography + industrial design references
-- Fonts: Doto (hero), Space Grotesk (body/UI), Space Mono (labels/data)
-- Color philosophy: Color is an event, not a default
+- Aesthetic: `Undecided`; the former visual system is retained only as a legacy reference in
+  `.agents/DESIGN.md`
 - Tone: Honest, restrained, not promotional. Copy does not oversell.
 
 ## Evidence on Hand
@@ -70,7 +69,7 @@ legal/operational authorization to enable production collection.
 ## Product Principles
 
 1. Honesty over conversion — do not promise features not yet validated
-2. Restraint signals quality — every element earns its pixel
+2. Focus supports decisions — keep the waitlist offer and product scope easy to scan
 3. Compliance is structural — legal documents are accurate and current, not boilerplate
 4. Accessible by default — WCAG 2.2 AA is a floor, not a target
 5. Language respects the reader — no filler copy, no aggressive CTAs

@@ -162,7 +162,7 @@ architecture at different levels of abstraction.
 ### Project Documentation
 
 - **[README.md](../../README.md)** — Project overview and setup
-- **[DESIGN.md](../../.agents/DESIGN.md)** — Design system and UI guidelines
+- **[DESIGN.md](../../.agents/DESIGN.md)** — Legacy visual reference; current identity is undecided
 - **[CONTRIBUTING.md](../../CONTRIBUTING.md)** — Contribution guidelines
 - **[AGENTS.md](../../.agents/AGENTS.md)** — AI agent instructions
 

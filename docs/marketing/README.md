@@ -18,4 +18,4 @@ Operator-owned marketing surface docs. Code pins title/meta/H1 invariants; edge 
 
 - [Docs index](../README.md)
 - [Marketing PRODUCT](../../apps/web/marketing/PRODUCT.md)
-- [Design System](../../.agents/DESIGN.md)
+- [Legacy visual reference; current identity is undecided](../../.agents/DESIGN.md)

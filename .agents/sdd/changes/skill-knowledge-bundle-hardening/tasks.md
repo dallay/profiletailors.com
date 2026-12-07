@@ -4,8 +4,8 @@
   and component-local versus shared state.
 - [x] Remove the unlinked Vue maintainability reference that described invented paths and APIs.
 - [x] Replace stale generic web-security advice and make `modern-web-guidance` a scoped fallback.
-- [x] Make `.agents/DESIGN.md` the visual authority and clarify the roles of the three design
-  skills.
+- [x] Record the visual identity as undecided, label `.agents/DESIGN.md` as a legacy reference, and
+  clarify the roles of current design skills.
 - [x] Correct Kotlin coroutine guidance and remove project dependency version literals from the
   bootstrap examples.
 - [x] Correct active Spring database, testing, HTTP-client, Actuator, and version examples in the

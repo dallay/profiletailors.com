@@ -52,7 +52,9 @@ Read `apps/web/PRODUCT.md`, `apps/web/app/PRODUCT.md`, `apps/web/admin/PRODUCT.m
 - The shared product truth says the early-access app currently lets authenticated users create, schedule, and review LinkedIn content; LinkedIn is explicitly the first integrated platform and other integrations follow after validation.
 - The dashboard is the affected surface. Its operating context says users connect one or more LinkedIn accounts via OAuth, content creation/scheduling happens in-browser, and publishing executes server-side from stored OAuth tokens. Threads changes this current shipped truth and will require a product/OpenSpec update during proposal/spec work.
 - Admin is an internal operator surface for waitlist, users, and audit; no direct Threads UI seam was found or required by the issue. Admin should remain out of scope unless the approved design discovers an operational control requirement.
-- `.agents/DESIGN.md` defines the Nothing-inspired dark-first system. Threads UI additions belong in existing dashboard channel/connect/composer patterns and must not create a parallel visual language.
+- The product-wide visual identity is `Undecided`; `.agents/DESIGN.md` records the former system only.
+  Threads UI additions should reuse existing dashboard channel/connect/composer patterns without
+  establishing an unapproved product-wide visual direction.
 
 ## Architecture constraints
 

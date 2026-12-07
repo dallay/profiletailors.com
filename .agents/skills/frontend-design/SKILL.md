@@ -11,9 +11,11 @@ metadata:
 
 # Frontend Design Skill
 
-When working in Profile Tailors, follow `.agents/DESIGN.md` and the current surface `PRODUCT.md`
-before applying these generic design suggestions. Use this skill only for decisions those sources
-and the more specific `impeccable` and `nothing-design` skills leave open.
+When working in Profile Tailors, follow the current surface `PRODUCT.md` before applying these
+generic design suggestions. The product-wide visual identity is `Undecided`, and `.agents/DESIGN.md`
+records legacy implementation details only. Do not use generic suggestions to establish a permanent
+product-wide identity; follow the user's direction for scoped work and request approval before
+setting a new shared visual direction.
 
 This skill guides creation of distinctive, production-grade frontend interfaces that avoid generic "
 AI slop" aesthetics. Implement real working code with exceptional attention to aesthetic details and

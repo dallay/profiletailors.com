@@ -32,14 +32,15 @@ reaches the right platforms.
 
 Not another generic social media dashboard or scheduler. Profile Tailors is a focused, opinionated
 workspace for deliberate content — not an AI content generator, not a discovery tool, not a full
-agency suite. LinkedIn was the first integrated platform and Threads is the second (in verification); further integrations follow after validation. The interface earns trust through scanability, precision, and restraint — the
-Nothing-inspired aesthetic signals that minimalism is a feature, not a limitation.
+agency suite. LinkedIn was the first integrated platform and Threads is the second (in verification);
+further integrations follow after validation. The interface earns trust through scanability,
+precision, and clear communication of publishing status.
 
 ## Operating Context
 
-- Three web surfaces, all inheriting the same root design system: marketing (Astro, public),
-  app (Vue SPA, authenticated), and admin (Vue SPA, operator-only) with a token-scoped public
-  bootstrap completion route only
+- Three web surfaces share the product while retaining surface-specific constraints: marketing
+  (Astro, public), app (Vue SPA, authenticated), and admin (Vue SPA, operator-only) with a
+  token-scoped public bootstrap completion route only. Product-wide visual identity is `Undecided`.
 - Backend is a Spring Boot 4 reactive service (Kotlin, WebFlux, R2DBC) with hexagonal architecture
 - The approved post-cutover human browser-authentication model uses separate dashboard (`pt-app`)
   and admin (`pt-admin`) BFF login initiations. Provider tokens do not enter browser JavaScript;
@@ -66,15 +67,15 @@ Nothing-inspired aesthetic signals that minimalism is a feature, not a limitatio
 - **Constraints:** LinkedIn and Threads are the connected platforms at early-access stage (Threads in verification); publishing is gated
   until integrations are validated; analytics surface exists but data pipeline is TBD; no
   multi-workspace UI yet for non-owner members
-- **Undecided:** pricing / business model; roadmap beyond early-access; expansion platform list
+- **Undecided:** visual identity; pricing / business model; roadmap beyond early-access; expansion
+  platform list
 
 ## Brand Commitments
 
 - Name: "Profile Tailors"; domain `profiletailors.com` (domain is not the product name)
 - Tagline: "Schedule smarter. Post everywhere."
-- Aesthetic: Nothing-inspired monochrome, dark-first; Swiss typography + industrial design
-  references; Doto (hero), Space Grotesk (body/UI), Space Mono (labels/data)
-- Color philosophy: color is an event, not a default
+- Aesthetic: `Undecided`; the former visual system is retained only as a legacy reference in
+  `.agents/DESIGN.md`
 - Tone: honest, restrained, precise, not promotional; copy does not oversell
 
 ## Evidence on Hand
@@ -89,8 +90,7 @@ Nothing-inspired aesthetic signals that minimalism is a feature, not a limitatio
 ## Product Principles
 
 1. Honesty over conversion — do not promise features not yet validated
-2. Restraint signals quality — every element earns its pixel; scanability first on operational
-   surfaces
+2. Clarity builds confidence — prioritize scanability and clear next actions on operational surfaces
 3. Compliance is structural — consent, legal documents, and audit trails are accurate and current,
    not boilerplate
 4. Accessible by default — WCAG 2.2 AA is a floor across every surface, including internal tools

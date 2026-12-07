@@ -1,7 +1,7 @@
 ---
 name: Profile Tailors
 version: "1.1"
-description: Social media management platform marketing site. Nothing-inspired, monochrome, typographically driven. Dark-first with equal-rigor light mode.
+description: "Current product-wide visual identity: Undecided. Remaining values in this file are a legacy reference for existing implementation only."
 
 colors:
   # Background hierarchy
@@ -138,34 +138,31 @@ components:
     padding: 4px 12px
 ---
 
-## UI precedence chain
+# Profile Tailors — Legacy Design Reference
 
-The following skills cooperate and have explicit precedence for Profile Tailors design work. This
-file is the visual source of truth; every skill and generic recommendation below it must follow
-these tokens and product commitments.
+## Current status and precedence
 
-1. This `DESIGN.md` (visual authority). Owns Profile Tailors tokens, brand commitments, mode
-   treatment, and component language.
-2. `impeccable` (process and quality). Owns UX review, hierarchy, responsive behavior,
-   accessibility, polish, workflow, and visual QA while preserving this design system.
-3. `nothing-design` (visual-language guidance). Apply automatically to Profile Tailors design work;
-   use it to interpret this system's monochrome, typographic, and industrial design language.
-4. `frontend-design` (generic inspiration). Use only for details not covered by this design system
-   or the preceding skills. Its defaults never replace product tokens, fonts, layouts, or palette.
+The Profile Tailors product-wide visual identity is `Undecided`. The token values and visual rules
+below document the former implementation only. They are retained for maintenance of existing
+interfaces and are not approved direction for new design work. Do not select or infer a replacement
+identity.
 
-When guidance in a skill or external source contradicts this file, this file wins. Review that
-precedence during ordinary design work; no dedicated skill-format or skill-drift CI gate is part of
-the workflow.
+For design work, resolve guidance in this order:
 
-# Profile Tailors — Design System
+1. Applicable `PRODUCT.md` files own product facts and surface constraints. Any visual direction
+   marked `Undecided` remains open.
+2. Explicit user-approved direction applies to the scope of that request. It does not establish a
+   product-wide identity unless the user approves that scope.
+3. `impeccable` owns design process and quality review.
+4. `shadcn-vue` owns shadcn-vue component and CLI guidance, not brand identity.
+5. `frontend-design` provides generic inspiration only when the request permits it. It does not
+   establish a permanent product-wide visual direction.
 
-## Overview
+## Legacy overview
 
-Nothing-inspired monochromatic UI for a social media management platform. The visual language
-borrows from Swiss typography, Braun/Teenage Engineering industrial design, and high-end editorial
-print. Every element earns its pixel — structure is ornament, type does the heavy lifting.
-
-**Core principle:** Subtract, don't add. Color is an event, not a default.
+This snapshot records the former monochromatic, dark-first visual system for the social media
+management platform. Its palette, typography, layouts, and component rules describe existing
+implementation only; they are not current brand commitments.
 
 ## Philosophy
 

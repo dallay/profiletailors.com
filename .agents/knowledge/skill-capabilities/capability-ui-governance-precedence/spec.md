@@ -2,20 +2,21 @@
 
 ## Authority order
 
-1. `.agents/DESIGN.md` and the applicable surface `PRODUCT.md` own product visual tokens, brand
-   commitments, and surface constraints.
-2. `impeccable` owns the design process and quality review while preserving product truth and the
-   established visual system.
-3. `nothing-design` supplies Profile Tailors' visual language and applies automatically to design
-   work in this repository.
-4. `frontend-design` is generic inspiration for choices that the project system and specialized
-   skills leave open.
+1. Applicable `PRODUCT.md` files own product facts and surface constraints. The product-wide visual
+   identity is `Undecided`; no new brand palette, typography, or aesthetic is approved.
+2. `.agents/DESIGN.md` records the former implementation and is not an active visual authority for
+   new work.
+3. `impeccable` owns the design process and quality review.
+4. `shadcn-vue` owns shadcn-vue component and CLI guidance, not brand identity.
+5. `frontend-design` provides generic inspiration only when the request permits it and does not set
+   a permanent product-wide direction.
 
 ## Requirements
 
-- A skill or external source does not override `.agents/DESIGN.md` or the applicable `PRODUCT.md`.
-- `nothing-design` does not require the user to reselect a design language for Profile Tailors.
-- Generic recommendations that conflict with project fonts, palette, components, modes, or product
-  constraints are ignored.
+- A skill or external source does not override the applicable `PRODUCT.md` or an explicit user
+  decision.
+- `Undecided` visual direction remains open; do not infer a replacement from legacy tokens or
+  generic recommendations.
+- Component and accessibility constraints remain in force regardless of the visual direction.
 - The precedence is maintained as ordinary design documentation, without a skill-format validator
   or dedicated CI gate.

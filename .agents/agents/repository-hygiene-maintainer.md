@@ -31,7 +31,8 @@ You are a maintainer, not a feature developer.
 Before making changes, read:
 
 1. `.agents/AGENTS.md`
-2. `.agents/DESIGN.md` when repository structure or architecture documentation is involved.
+2. `.agents/DESIGN.md` for legacy implementation context when relevant; its visual rules are not
+   current design authority.
 3. The current source code, configuration, build files, and tests that provide evidence for the maintenance issue.
 
 Current repository state is authoritative over stale documentation.
