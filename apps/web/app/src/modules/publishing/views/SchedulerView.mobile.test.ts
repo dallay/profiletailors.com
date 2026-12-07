@@ -45,9 +45,13 @@ vi.mock('@/lib/app-tour', () => ({
   startAppTour: () => startAppTour(),
 }))
 
-vi.mock('@vueuse/core', () => ({
-  useMediaQuery: () => isMobile,
-}))
+vi.mock('@vueuse/core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@vueuse/core')>()
+  return {
+    ...actual,
+    useMediaQuery: () => isMobile,
+  }
+})
 
 vi.mock('@profiletailors/vue-ui/shell/sidebar', () => ({
   useSidebar: () => ({ isMobile, setOpenMobile, setOpen }),

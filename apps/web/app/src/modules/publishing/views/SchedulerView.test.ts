@@ -214,13 +214,16 @@ vi.mock('@/components/ui/card', () => ({
 
 vi.mock('@profiletailors/vue-ui/shell/button', () => ({
   Button: { template: '<button><slot /></button>' },
+  buttonVariants: () => '',
 }))
 
 vi.mock('@lucide/vue', () => {
   const stub = { template: '<svg />' }
   return {
+    Link2: stub,
     Plus: stub,
     Trash2: stub,
+    TriangleAlert: stub,
   }
 })
 

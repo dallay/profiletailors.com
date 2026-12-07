@@ -25,6 +25,7 @@ import {
   type ProviderCatalogItem,
 } from '@shared/lib/provider-presentation'
 import { useAuthStore } from '@modules/auth/infrastructure/auth.store'
+import { useSettingsStore } from '@modules/settings/infrastructure/settings.store'
 import { useWorkspaceStore } from '@modules/workspace/infrastructure/workspace.store'
 import { usePublishingStore, type Channel } from '@modules/publishing/infrastructure/publishing.store'
 import SidebarHeaderSection from '@layouts/sidebar/SidebarHeaderSection.vue'
@@ -35,20 +36,20 @@ import SidebarAccountSection from '@layouts/sidebar/SidebarAccountSection.vue'
 import UploadProgressToast from '@layouts/UploadProgressToast.vue'
 import UpdatePrompt from '@/pwa/UpdatePrompt.vue'
 import InstallPrompt from '@/pwa/InstallPrompt.vue'
-import { VersionBadge } from '@profiletailors/vue-ui'
 import { startAppTour } from '@/lib/app-tour'
 import { Toaster } from '@/components/ui/sonner'
 import { toast } from 'vue-sonner'
 import ConsentBanner from '@/components/consent/ConsentBanner.vue'
 import CookieSettings from '@/components/consent/CookieSettings.vue'
 import { useQueuedCounts } from '@modules/publishing/application/useQueuedCounts'
-import { ChangelogModal, SidebarChangelogButton, useChangelog } from '@modules/changelog'
+import { ChangelogModal, useChangelog } from '@modules/changelog'
 
 // ---------------------------------------------------------------------------
 // Stores
 // ---------------------------------------------------------------------------
 
 const auth = useAuthStore()
+const settings = useSettingsStore()
 const workspace = useWorkspaceStore()
 const publishingStore = usePublishingStore()
 const showCookieSettings = ref(false)
@@ -232,7 +233,10 @@ function openCookieSettings() {
   showCookieSettings.value = true
 }
 
-function openChangelogModal() {
+function openChangelogModal(index?: number) {
+  if (typeof index === 'number') {
+    changelog.selectIndex(index)
+  }
   showChangelogModal.value = true
 }
 
@@ -349,21 +353,12 @@ onBeforeUnmount(() => {
           initials: auth.userInitials,
           isRefreshing: auth.isRefreshingProfile,
         }"
+        :changelog-entries="changelog.entries.value"
+        :unread-changelog-count="changelog.unreadCount.value"
         @open-settings="onOpenSettings"
+        @open-changelog="openChangelogModal"
         @logout="handleLogout"
       />
-    </template>
-
-    <template #footer>
-      <div class="mt-2 space-y-1.5 px-2 pb-1">
-        <SidebarChangelogButton
-          :unread-count="changelog.unreadCount.value"
-          @open="openChangelogModal"
-        />
-        <div class="group-data-[collapsible=icon]:hidden">
-          <VersionBadge />
-        </div>
-      </div>
     </template>
 
     <template #inset>
@@ -462,7 +457,7 @@ onBeforeUnmount(() => {
 
         <UploadProgressToast />
         <UpdatePrompt />
-        <Toaster position="bottom-right" />
+        <Toaster position="bottom-right" :theme="settings.currentTheme" />
         <ConsentBanner />
         <CookieSettings v-model:open="showCookieSettings" />
         <ChangelogModal

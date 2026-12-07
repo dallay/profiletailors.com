@@ -4,8 +4,10 @@ import { useRoute } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import {
+  Link2,
   Plus,
   Trash2,
+  TriangleAlert,
 } from '@lucide/vue'
 import { usePublishingStore, type Publication, type ActivityEntry, type RecurringSchedule } from '@modules/publishing/infrastructure/publishing.store'
 import { useCalendarUrl } from '@modules/publishing/application/useCalendarUrl'
@@ -26,6 +28,18 @@ import type { SchedulerStatus, SchedulerView } from '@modules/publishing/applica
 import CalendarCell from '@modules/publishing/presentation/components/CalendarCell.vue'
 import ConflictBadge from '@modules/publishing/presentation/components/ConflictBadge.vue'
 import SocialProviderIcon from '@shared/components/SocialProviderIcon.vue'
+import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogMedia,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Card } from '@/components/ui/card'
 import { Button } from '@profiletailors/vue-ui/shell/button'
 import { useSidebar } from '@profiletailors/vue-ui/shell/sidebar'
@@ -626,9 +640,11 @@ function activityForDate(date: Date): ActivityEntry | undefined {
 }
 
 
+const isNoChannelDialogOpen = ref(false)
+
 function openNewPostForSlot(date: Date, hour?: number) {
   if (publishingStore.hasNoChannels) {
-    toast.warning(t('scheduler.noChannelTitle'))
+    isNoChannelDialogOpen.value = true
     return
   }
 
@@ -641,12 +657,17 @@ function openNewPostForSlot(date: Date, hour?: number) {
 
 function openNewPostGeneral() {
   if (publishingStore.hasNoChannels) {
-    toast.warning(t('scheduler.noChannelTitle'))
+    isNoChannelDialogOpen.value = true
     return
   }
 
   selectedCellDate.value = undefined
   isModalOpen.value = true
+}
+
+function handleConnectChannelsFromDialog() {
+  isNoChannelDialogOpen.value = false
+  openChannelConnections()
 }
 
 function openChannelConnections() {
@@ -806,6 +827,21 @@ watch(
     <div v-if="!isMobile" class="flex justify-end">
       <Button data-testid="open-bulk-import" variant="outline" class="gap-2" @click="isBulkModalOpen = true">Bulk Import</Button>
     </div>
+
+    <Alert
+      v-if="publishingStore.hasNoChannels"
+      data-testid="no-channels-alert"
+      class="shrink-0"
+    >
+      <TriangleAlert />
+      <AlertTitle>{{ t('scheduler.noChannelTitle') }}</AlertTitle>
+      <AlertDescription>{{ t('scheduler.noChannelBannerDescription') }}</AlertDescription>
+      <AlertAction>
+        <Button size="sm" variant="outline" @click="openChannelConnections">
+          {{ t('scheduler.connectChannelAction') }}
+        </Button>
+      </AlertAction>
+    </Alert>
 
     <div
       v-if="publishingStore.hasReconnectRequiredChannels"
@@ -1190,5 +1226,25 @@ watch(
       @close="editingRecurringSchedule = null; recurringPublication = null"
       @saved="editingRecurringSchedule = null; recurringPublication = null"
     />
+
+    <AlertDialog v-model:open="isNoChannelDialogOpen">
+      <AlertDialogContent data-testid="no-channels-dialog" size="sm">
+        <AlertDialogHeader>
+          <AlertDialogMedia>
+            <Link2 />
+          </AlertDialogMedia>
+          <AlertDialogTitle>{{ t('scheduler.noChannelTitle') }}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {{ t('scheduler.noChannelDescription') }}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{{ t('scheduler.dismissAction') }}</AlertDialogCancel>
+          <AlertDialogAction @click="handleConnectChannelsFromDialog">
+            {{ t('scheduler.connectChannelAction') }}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   </div>
 </template>

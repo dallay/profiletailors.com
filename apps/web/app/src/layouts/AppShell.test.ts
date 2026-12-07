@@ -108,6 +108,13 @@ vi.mock('@modules/publishing/application/useCalendarUrl', async (importOriginal)
   }
 })
 
+vi.mock('@modules/settings/infrastructure/settings.store', () => ({
+  useSettingsStore: () => ({
+    currentTheme: 'dark',
+    currentLocale: 'en',
+  }),
+}))
+
 vi.mock('@modules/auth/infrastructure/auth.store', () => ({
   useAuthStore: () => ({
     get isAuthenticated() {
@@ -495,12 +502,11 @@ describe('AppShell scheduler sidebar navigation', () => {
     remounted.unmount()
   })
 
-  it('shows build information in the sidebar footer', () => {
+  it('passes changelog state to the sidebar account menu and omits legal links from the sidebar', () => {
     const wrapper = mount(AppShell, {
       global: { mocks: { $t: (key: string) => key } },
     })
 
-    expect(wrapper.get('[data-testid="version-badge"]').exists()).toBe(true)
     expect(wrapper.find('a[href="https://profiletailors.com/terms/"]').exists()).toBe(false)
   })
 

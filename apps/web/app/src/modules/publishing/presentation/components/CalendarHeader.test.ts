@@ -132,14 +132,17 @@ describe('CalendarHeader', () => {
     expect(wrapper.emitted('newPost')).toHaveLength(1)
   })
 
-  it('disables new post button when there are no channels', () => {
+  it('keeps new post button clickable with explanatory title when there are no channels', async () => {
     const publishingStore = usePublishingStore()
     publishingStore.channels = []
 
     const wrapper = mountHeader()
     const newPostButton = buttonByLabel(wrapper, 'scheduler.newPost')
 
-    expect(newPostButton.attributes('disabled')).toBeDefined()
+    expect(newPostButton.attributes('disabled')).toBeUndefined()
+    expect(newPostButton.attributes('title')).toBe('scheduler.noChannelTitle')
+    await newPostButton.trigger('click')
+    expect(wrapper.emitted('newPost')).toHaveLength(1)
   })
 
   it('renders SocialProviderIcon when channelIds contains a matching accountId', () => {

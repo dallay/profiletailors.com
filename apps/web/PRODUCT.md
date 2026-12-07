@@ -40,7 +40,9 @@ precision, and clear communication of publishing status.
 
 - Three web surfaces share the product while retaining surface-specific constraints: marketing
   (Astro, public), app (Vue SPA, authenticated), and admin (Vue SPA, operator-only) with a
-  token-scoped public bootstrap completion route only. Product-wide visual identity is `Undecided`.
+  token-scoped public bootstrap completion route only. The dashboard (`apps/web/app`) uses
+  shadcn-vue preset `a2YOAc` (`.agents/DESIGN.md`); visual alignment for marketing and admin
+  remains `Undecided`.
 - Backend is a Spring Boot 4 reactive service (Kotlin, WebFlux, R2DBC) with hexagonal architecture
 - The approved post-cutover human browser-authentication model uses separate dashboard (`pt-app`)
   and admin (`pt-admin`) BFF login initiations. Provider tokens do not enter browser JavaScript;
@@ -67,15 +69,14 @@ precision, and clear communication of publishing status.
 - **Constraints:** LinkedIn and Threads are the connected platforms at early-access stage (Threads in verification); publishing is gated
   until integrations are validated; analytics surface exists but data pipeline is TBD; no
   multi-workspace UI yet for non-owner members
-- **Undecided:** visual identity; pricing / business model; roadmap beyond early-access; expansion
+- **Undecided:** marketing and admin visual alignment; pricing / business model; roadmap beyond early-access; expansion
   platform list
 
 ## Brand Commitments
 
 - Name: "Profile Tailors"; domain `profiletailors.com` (domain is not the product name)
 - Tagline: "Schedule smarter. Post everywhere."
-- Aesthetic: `Undecided`; the former visual system is retained only as a legacy reference in
-  `.agents/DESIGN.md`
+- Aesthetic: `apps/web/app` uses shadcn-vue preset `a2YOAc` (`reka-vega`, Inter, neutral OKLCH surfaces with crimson primary accent) as documented in `.agents/DESIGN.md`; marketing and admin visual alignment remains `Undecided`
 - Tone: honest, restrained, precise, not promotional; copy does not oversell
 
 ## Evidence on Hand

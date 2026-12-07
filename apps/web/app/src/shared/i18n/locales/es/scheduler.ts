@@ -16,6 +16,12 @@ export default {
   tags: 'Etiquetas',
   newPost: 'Nuevo Post',
   noChannelTitle: 'Conecta un canal antes de crear publicaciones.',
+  noChannelDescription:
+    'Conecta al menos un canal social (LinkedIn o Threads) antes de crear o programar publicaciones.',
+  noChannelBannerDescription:
+    'Conecta un canal social desde la barra lateral para empezar a crear y programar publicaciones.',
+  connectChannelAction: 'Conectar canal',
+  dismissAction: 'Ahora no',
   connectChannels: 'Conectar Canales',
   moreChannels: 'Más canales',
   list: 'Lista',

@@ -1,4 +1,5 @@
 import './assets/main.css'
+import 'vue-sonner/style.css'
 import 'driver.js/dist/driver.css'
 
 import { createApp } from 'vue'

@@ -13,10 +13,7 @@ test.describe('Scheduler — Settings Persistence', () => {
    * TC-21: Theme persistence across page reload.
    */
   test('TC-21: theme persistence @settings @theme @persistence', async ({ page }) => {
-    // Theme controls live in the sidebar account menu, not the Settings page.
-    // Use aria-controls to uniquely target the account trigger, avoiding
-    // collision with the LinkedIn channel button (also named "Dev User").
-    const accountMenuTrigger = page.locator('button[aria-controls="sidebar-account-menu"]')
+    const accountMenuTrigger = page.getByTestId('sidebar-account-trigger')
     await accountMenuTrigger.click()
 
     const initialSettings = await page.evaluate(() =>
@@ -25,16 +22,14 @@ test.describe('Scheduler — Settings Persistence', () => {
     const initialTheme = initialSettings.theme || 'dark'
     const nextTheme = initialTheme === 'dark' ? 'light' : 'dark'
 
-    const themeRadio = page
-      .locator('label')
-      .filter({ has: page.getByRole('radio', { name: new RegExp(nextTheme, 'i') }) })
-    await themeRadio.click({ force: true })
-    await page.waitForTimeout(300)
-
-    const updatedSettings = await page.evaluate(() =>
-      JSON.parse(localStorage.getItem('pt_settings_v1') || '{}'),
-    )
-    expect(updatedSettings.theme).toBe(nextTheme)
+    await page.getByRole('menuitem', { name: 'Theme', exact: true }).click()
+    const themeRadio = page.getByRole('menuitemradio', { name: new RegExp(nextTheme, 'i') })
+    await themeRadio.click()
+    await expect
+      .poll(() =>
+        page.evaluate(() => JSON.parse(localStorage.getItem('pt_settings_v1') || '{}').theme),
+      )
+      .toBe(nextTheme)
 
     await page.reload()
     await page.waitForLoadState('networkidle')
