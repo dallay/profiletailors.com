@@ -5,7 +5,7 @@ import type { PublicationInvalidation } from '../infrastructure/publishing.store
 
 describe('usePublicationEventReconnect', () => {
   beforeEach(() => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.useFakeTimers()
   })
   afterEach(() => {
     vi.useRealTimers()
