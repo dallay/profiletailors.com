@@ -26,7 +26,7 @@ title Container Diagram for Profile Tailors
 Person(user, "User", "Content creator, team admin, or analyst")
 
 System_Boundary(profile_tailors, "Profile Tailors") {
-    Container(web_app, "Marketing Site", "Astro 7, TypeScript", "Static marketing site with waitlist flow. Bilingual (EN/ES). Nothing-inspired design system.")
+    Container(web_app, "Marketing Site", "Astro 7, TypeScript", "Static bilingual marketing site with waitlist flow (EN/ES).")
     
     Container(spa, "Web Application", "Vue 3, TypeScript", "Single-page application for content management, scheduling, and analytics")
     
@@ -109,8 +109,8 @@ graph TB
 - **Technology**: Astro 7, TypeScript, Tailwind CSS v4
 - **Deployment**: Static files on CDN (Vercel, Cloudflare Pages)
 - **Purpose**: Public-facing marketing site with waitlist flow
-- **Key Features**: Bilingual (English/Spanish) with i18n routing, Nothing-inspired monochrome
-  design system, client-side waitlist form submission, static-first (no SSR).
+- **Key Features**: Bilingual (English/Spanish) with i18n routing, client-side waitlist form
+  submission, static-first (no SSR).
 
 #### Web Application (SPA)
 

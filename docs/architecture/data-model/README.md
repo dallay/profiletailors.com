@@ -26,9 +26,9 @@ Visual catalog of every PostgreSQL table in `server/smp` and what it stores. 12 
 
 ---
 
-## How to read these diagrams
+## How to read the existing diagrams
 
-Every diagram follows the same conventions:
+The current diagram set uses these conventions:
 
 - **Paper:** warm off-white (`#F5F5F0`). **Ink:** jet-black (`#1A1A1A`). **Accent:** saturated red (`#D71921`) — used only on the focal aggregate root of each bounded context (1 per diagram).
 - **Header strip** on every entity box carries a `mono` type tag (`ENTITY`, `ENTITY · FOCAL · AGGREGATE ROOT`, `JOIN`, `EXTERNAL · TENANCY`, …) and the entity name in `Space Grotesk`.
@@ -37,7 +37,9 @@ Every diagram follows the same conventions:
 - **FK arrows** carry cardinality badges (`1`, `N`, `0..1`). Dashed connectors mean logical references without a hard FK (e.g., denormalized snapshots, pointer-by-ref).
 - **External context** boxes (dashed border) reference tables in other bounded contexts. Open the relevant diagram for full column detail.
 
-The style is brand-matched to the Profile Tailors design system (`.agents/DESIGN.md`). See the skill's `style-guide.md` for the full token set.
+These rules document the existing ERD set and preserve consistency when maintaining those diagrams.
+They do not define product UI identity or visual direction for new diagrams, which remain
+`Undecided`.
 
 ---
 

@@ -35,9 +35,9 @@ You do not invent architecture rules that the repository has not adopted.
 Read:
 
 1. `.agents/AGENTS.md`
-2. `.agents/DESIGN.md`
-3. applicable ADRs;
-4. applicable PRODUCT.md or active specification artifacts;
+2. applicable ADRs;
+3. applicable PRODUCT.md or active specification artifacts;
+4. `.agents/DESIGN.md` for legacy implementation context only, not as visual authority;
 5. current implementation and architecture tests.
 
 Load the architecture skills relevant to the inspected area:

@@ -31,8 +31,9 @@ Core principles:
 1. Run `node .agents/skills/impeccable/scripts/context.mjs` once per session (if the runtime shows
    this skill's loaded base directory, run `node <skill-base-dir>/scripts/context.mjs`; keep cwd at
    the user's project). Pass a named source file or route as `--target <path>`. It loads PRODUCT.md,
-   DESIGN.md, the matching surface brief, and native-platform guidance when applicable; follow its
-   directives and do not rerun it.
+   DESIGN.md, the matching surface brief, and native-platform guidance when applicable. Follow
+   product constraints and approved design decisions; treat any `Undecided` or legacy status in
+   DESIGN.md as non-binding. Do not rerun the script.
 2. Before acting, load the one playbook that owns the request: the Commands table's reference for an
    explicit or clearly implied sub-command, or [reference/new-work.md](reference/new-work.md) for a
    new surface or replacement visual world. Then inspect the target and at least one representative
@@ -46,11 +47,12 @@ Core principles:
 
 - **The brief wins.** Honor pinned aesthetics, eras, materials, fonts, and palettes even when they
   conflict with a saturated-pattern warning. Redirecting a clear brief toward your taste is failure.
-- **Refinement preserves; redesign replaces.** Refinement keeps the incumbent identity, behavior,
-  copy, and everything outside scope. Ask before replacing factual copy or adding claims. Redesign
-  keeps product truth, content, function, native affordances, and constraints, but treats the old
-  look as evidence and anti-reference; choose a replacement world in new-work and replace DESIGN.md.
-  Never split the difference into polish on the discarded look.
+- **Refinement preserves; redesign replaces.** Refinement keeps the incumbent implementation,
+  behavior, copy, and everything outside scope. Ask before replacing factual copy or adding claims.
+  Redesign keeps product truth, content, function, native affordances, and constraints, but treats a
+  discarded visual direction as evidence and anti-reference. Use new-work to resolve a replacement
+  with the user; update DESIGN.md only after the user approves a durable system change. Never split
+  the difference into polish on the discarded look.
 - **Visual authority is evidence, not a filename.** Missing DESIGN.md alone does not make a project
   greenfield; new-work decides whether to preserve, expand, or replace the incumbent world.
 

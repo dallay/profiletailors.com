@@ -10,9 +10,10 @@
 - Vue examples use the actual `app` package, `@profiletailors/vue-ui`, shadcn-vue, and the
   repository's feature boundaries. Pinia is for state shared beyond a component, not a default for
   local state.
-- Design guidance follows `.agents/DESIGN.md`, with `impeccable` owning process and quality,
-  `nothing-design` supplying the Profile Tailors visual language, and `frontend-design` providing
-  generic inspiration only where project guidance is silent.
+- The product-wide visual identity is `Undecided`. `.agents/DESIGN.md` records legacy implementation
+  details only; `impeccable` owns design process and quality, `frontend-design` provides scoped
+  inspiration when requested, and `shadcn-vue` covers its components and CLI rather than brand
+  identity.
 - Skills omit concrete project dependency versions and point to the relevant manifest.
 
 ## Review practice

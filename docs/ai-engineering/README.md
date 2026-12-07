@@ -81,8 +81,8 @@ Canonical instructions for all AI agents. Synchronized to:
 | Area | Examples |
 |------|----------|
 | Architecture and backend | `architecture-governance`, `hexagonal-architecture`, `ddd-architecture`, `spring-boot` |
-| Design | `impeccable`, `nothing-design`, and GoF patterns |
-| Frontend | `vue`, `astrolicious-astro`, `pinia`, `frontend-architecture` |
+| Design | `impeccable`, `frontend-design`, and GoF patterns |
+| Frontend | `vue`, `astrolicious-astro`, `pinia`, `frontend-architecture`, `shadcn-vue` |
 | Languages and testing | `typescript`, `kotlin`, `zod-4`, `playwright`, `vitest` |
 | Tools | `gradle`, `pnpm`, `docker-expert` |
 

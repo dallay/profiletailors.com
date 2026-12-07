@@ -4,8 +4,9 @@
 
 Conceptual UX exploration for the Profile Tailors post composer. This document defines
 interaction behavior only. It proposes no visual redesign: the existing `CreatePostModal`
-structure, dimensions, and design system stay as the visual reference. Buffer is the
-interaction reference; `composer-prototype.html` is the behavior exploration tool.
+implementation remains unchanged for this exploration. The product-wide visual identity is
+undecided. Buffer is the interaction reference; `composer-prototype.html` is the behavior
+exploration tool.
 
 ## Changes
 

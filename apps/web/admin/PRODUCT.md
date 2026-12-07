@@ -20,7 +20,8 @@ Give the operator the tools to manage early-access operations: review waitlist s
 
 ## Positioning
 
-Internal tooling with the same visual language as the dashboard app. No differentiation needed — this surface is never seen by users. Security and correctness take priority over aesthetics.
+Internal tooling that shares the dashboard's component and interaction conventions. The product-wide
+visual identity is `Undecided`. Security and correctness take priority over a separate admin brand.
 
 ## Operating Context
 
@@ -54,7 +55,8 @@ Internal tooling with the same visual language as the dashboard app. No differen
 
 ## Brand Commitments
 
-Same root DESIGN.md visual language as the dashboard app. No additional branding constraints.
+Shares the dashboard's component and interaction conventions. The product-wide visual identity is
+`Undecided`; there are no separate admin branding constraints.
 
 ## Evidence on Hand
 

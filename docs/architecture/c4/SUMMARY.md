@@ -265,7 +265,7 @@ Managed & Local Storage
 
 ### Additional Resources
 
-- **[DESIGN.md](../../../.agents/DESIGN.md)** — Design system and UI guidelines
+- **[DESIGN.md](../../../.agents/DESIGN.md)** — Legacy visual reference; current identity is undecided
 - **[README.md](../../../README.md)** — Project overview and setup
 - **[CONTRIBUTING.md](../../../CONTRIBUTING.md)** — Contribution guidelines
 - **[.agents/sdd/](../../../.agents/sdd/)** — SDD artifacts (specs, designs, tasks)

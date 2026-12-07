@@ -622,8 +622,9 @@ comments.
 - **Spanish copy:** longer than English; never use fixed-width containers.
 - **Portless:** marketing, dashboard, and admin use named local HTTPS URLs; read the relevant
   product/setup docs rather than guessing a host.
-- **Marketing design:** the current public surface uses the Nothing-inspired dark theme; follow
-  `.agents/DESIGN.md` rather than inventing a parallel visual language.
+- **Marketing design:** the product-wide visual identity is `Undecided`. Treat `.agents/DESIGN.md`
+  as a legacy reference for existing interfaces only; do not apply it to new visual work or infer a
+  replacement direction.
 - **API versioning:** backend clients and BDD requests normally require
   `Accept: application/vnd.api.v1+json`.
 - **Database tests:** PostgreSQL integration/BDD may require `just infra-up`.

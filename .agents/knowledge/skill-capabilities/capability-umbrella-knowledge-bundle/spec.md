@@ -2,8 +2,9 @@
 
 ## Authority
 
-- `.agents/AGENTS.md`, `.agents/DESIGN.md`, applicable `PRODUCT.md` files, current repository
-  configuration, and accepted ADRs own the claims agent guidance makes.
+- `.agents/AGENTS.md`, applicable `PRODUCT.md` files, current repository configuration, accepted
+  ADRs, and approved visual decisions own the claims agent guidance makes. `.agents/DESIGN.md`
+  provides legacy implementation context only while the visual identity is undecided.
 - Skills are living documentation. Keep their content and references accurate through normal
   authoring and review.
 - `.agents/skill-registry.md` is hand-maintained and is updated when skill identity or discovery
@@ -12,7 +13,7 @@
 ## Requirements
 
 - Skill examples must not contradict current source, package manifests, architecture, product
-  contracts, or the applicable design system.
+  contracts, or any approved visual direction.
 - Historical OpenSpec changes and archived reviews remain records of prior decisions; they do not
   override a later accepted ADR.
 - Skill-format scripts, deterministic contamination scans, generated registries, and dedicated CI

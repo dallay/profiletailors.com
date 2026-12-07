@@ -2,7 +2,10 @@
 
 ## Overview
 
-`@profiletailors/vue-ui` owns the Vue presentation shared by the dashboard and platform-admin SPAs: design tokens, font assets, small visual utilities, reusable controls, and the navigation shell. Both SPAs share visual and interaction contracts without sharing routes, permissions, stores, or product-specific content.
+`@profiletailors/vue-ui` owns the Vue presentation shared by the dashboard and platform-admin SPAs:
+CSS tokens, font assets, small visual utilities, reusable controls, and the navigation shell. Both
+SPAs share visual and interaction contracts without sharing routes, permissions, stores, or
+product-specific content.
 
 Design tokens, fonts, and common utility classes are public CSS imports under `@profiletailors/vue-ui/styles`. The package shell and page header are implemented in `shared/vue-ui/src/shell`; their public exports are available from `@profiletailors/vue-ui/shell`. Sidebar primitives are exported from `@profiletailors/vue-ui/shell/sidebar`.
 
@@ -17,7 +20,7 @@ Design tokens, fonts, and common utility classes are public CSS imports under `@
 - Slots named `header`, `content`, `account`, `pwa`, `footer`, and `inset` let applications supply surface-specific content. The `content` slot receives the normalized `groups`; the `account` slot receives `signOut` and `openSettings` callbacks.
 - PWA UI is optional and stays in the dashboard app. The admin app may use its own account/footer presentation.
 - The admin sidebar footer groups sign-out as a full-width navigation action above a compact build-metadata block. Sign-out remains available in icon-collapsed mode; version details may be hidden there.
-- Reusable Vue controls, brand tokens, fonts, and repeated visual utilities belong here when both SPAs share their behavior and appearance.
+- Reusable Vue controls, CSS tokens, fonts, and repeated visual utilities belong here when both SPAs share their behavior and appearance.
 - Admin and dashboard feature workflows, data presentation, route policy, and surface-specific components stay in their owning app even when their markup resembles another screen.
 - Do not import `apps/web/app` components into admin or the reverse. Cross-surface use goes through a public `@profiletailors/vue-ui` export.
 - shadcn-vue and Reka UI are implementation tools. Keep wrappers in this package only when the wrapper is a stable shared UI contract; keep feature compositions local.
@@ -87,7 +90,7 @@ The shared sidebar switches to the shared Sheet on mobile viewports and supports
 
 ## References
 
-- [Design tokens and visual rules](../../.agents/DESIGN.md)
+- [Legacy visual reference; current identity is undecided](../../.agents/DESIGN.md)
 - [Vue UI package](../../shared/vue-ui/package.json)
 - [Shared design tokens](../../shared/vue-ui/src/styles/design-tokens.css)
 - [Shared font imports](../../shared/vue-ui/src/styles/fonts.css)
