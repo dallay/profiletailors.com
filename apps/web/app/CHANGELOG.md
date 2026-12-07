@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.24](https://github.com/dallay/profiletailors.com/compare/app@v0.3.23...app@v0.3.24) (2026-12-07)
+
+
+### Features
+
+* **app:** apply shadcn-vue a2YOAc preset, fix Sonner/no-channel UX, and redesign sidebar account menu ([#1511](https://github.com/dallay/profiletailors.com/issues/1511)) ([3367c40](https://github.com/dallay/profiletailors.com/commit/3367c40fbee3afbb3834abb598a166b93e7dca87))
+
 ## [0.3.23](https://github.com/dallay/profiletailors.com/compare/app@v0.3.22...app@v0.3.23) (2026-12-05)
 
 
