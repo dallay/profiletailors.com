@@ -44,7 +44,19 @@ test.describe('App section states @frontend', () => {
     const switcher = page.locator('button[aria-controls="sidebar-workspace-menu"]:visible')
     const dialog = page.getByRole('dialog', { name: 'Create workspace' })
 
+    async function ensureMobileSidebarOpen() {
+      const isMobile = await page.evaluate(() => window.matchMedia('(max-width: 768px)').matches)
+      if (!isMobile) return
+
+      const sidebar = page.locator('[data-slot="sidebar"][data-mobile="true"]')
+      if (await sidebar.isVisible()) return
+
+      await page.getByRole('button', { name: /toggle sidebar/i }).click()
+      await expect(sidebar).toBeVisible()
+    }
+
     async function openCreateDialog() {
+      await ensureMobileSidebarOpen()
       await switcher.click()
       await page.getByRole('button', { name: 'Add workspace' }).click()
       await expect(dialog).toBeVisible()
