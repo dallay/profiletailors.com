@@ -10,6 +10,10 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }))
 
+vi.mock('vue-i18n', () => ({
+  useI18n: () => ({ t: (key: string) => key }),
+}))
+
 vi.mock('@shared/components/WorkspaceAvatar.vue', () => ({
   default: { name: 'WorkspaceAvatar', template: '<div class="workspace-avatar" />' },
 }))
@@ -116,6 +120,23 @@ describe('SidebarHeaderSection', () => {
     routeState.fullPath = '/scheduler'
     await nextTick()
     await nextTick()
+    expect(wrapper.find('#sidebar-workspace-menu').exists()).toBe(false)
+  })
+
+  it('clicking Add workspace emits create and closes the popover', async () => {
+    const wrapper = mountSection()
+    const trigger = wrapper.find('button[aria-haspopup="menu"]')
+    await trigger.trigger('click')
+    await nextTick()
+
+    const addButton = wrapper.find('[data-testid="sidebar-add-workspace"]')
+    expect(addButton.exists()).toBe(true)
+    expect(addButton.text()).toContain('workspace.addWorkspace')
+    await addButton.trigger('click')
+    await nextTick()
+
+    expect(wrapper.emitted('create')).toHaveLength(1)
+    expect(wrapper.emitted('create')?.[0]?.[0]).toBe(trigger.element)
     expect(wrapper.find('#sidebar-workspace-menu').exists()).toBe(false)
   })
 

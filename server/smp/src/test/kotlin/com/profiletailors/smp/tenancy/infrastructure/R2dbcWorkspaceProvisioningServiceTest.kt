@@ -1,5 +1,6 @@
 package com.profiletailors.smp.tenancy.infrastructure
 
+import com.profiletailors.common.domain.context.PrincipalType
 import com.profiletailors.common.domain.workspace.WorkspaceMembershipStatus
 import io.mockk.every
 import io.mockk.mockk
@@ -78,5 +79,19 @@ class R2dbcWorkspaceProvisioningServiceTest {
         assertEquals("My's Workspace", first.name)
         assertNotEquals(first.workspaceId, second.workspaceId)
         assertNotEquals(statements[2]["id"], statements[6]["id"])
+    }
+
+    @Test
+    fun `creates a named workspace with trimmed title and owner role`() = runTest {
+        val result = service.create(principalId, PrincipalType.SERVICE_ACCOUNT, "  Acme Social  ")
+
+        assertEquals(4, statements.size)
+        assertEquals("Acme Social", result.name)
+        assertEquals("Acme Social", statements[0]["name"])
+        assertEquals(WorkspaceMembershipStatus.ACTIVE, result.membershipStatus)
+        assertEquals("ACTIVE", statements[2]["status"])
+        assertEquals(UUID.fromString(principalId), statements[1]["ownerPrincipalId"])
+        assertEquals("SERVICE_ACCOUNT", statements[1]["ownerPrincipalType"])
+        assertEquals("SERVICE_ACCOUNT", statements[2]["principalType"])
     }
 }

@@ -1280,6 +1280,68 @@ describe('fetchWorkspaces', () => {
   })
 })
 
+describe('createWorkspace', () => {
+  it('acquires a CSRF token and posts to /api/tenancy/workspaces with X-CSRF-TOKEN', async () => {
+    vi.resetModules()
+    const { createWorkspace } = await import('./auth-api')
+
+    const created = {
+      workspaceId: 'e6ff7f1f-08ce-47e7-b6bd-6af25a207d05',
+      name: 'Growth Team',
+      role: 'OWNER',
+      icon: null,
+    }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ token: 'csrf-tok-123' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(created), {
+          status: 201,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await createWorkspace('  Growth Team  ')
+
+    expect(result).toEqual(created)
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      'http://localhost:7638/api/auth/csrf',
+      expect.objectContaining({ credentials: 'include' }),
+    )
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      'http://localhost:7638/api/tenancy/workspaces',
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'include',
+        body: JSON.stringify({ name: 'Growth Team' }),
+      }),
+    )
+    expect(fetchHeaders(fetchMock, 1)['X-CSRF-TOKEN']).toBe('csrf-tok-123')
+  })
+
+  it('uses bearer authentication without starting a BFF session', async () => {
+    vi.resetModules()
+    const { createWorkspace } = await import('./auth-api')
+    const created = { workspaceId: 'ws-created', name: 'Team', role: 'OWNER', icon: null }
+    const fetchMock = mockFetch(new Response(JSON.stringify(created), { status: 201 }))
+
+    await expect(createWorkspace('Team', 'bearer-token')).resolves.toEqual(created)
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls[0]?.[0]).toMatch(/\/api\/tenancy\/workspaces$/)
+    expect(fetchHeaders(fetchMock).Authorization).toBe('Bearer bearer-token')
+    expect(fetchHeaders(fetchMock)['X-CSRF-TOKEN']).toBeUndefined()
+  })
+})
+
 // ---------------------------------------------------------------------------
 // proxyImageUrl
 // ---------------------------------------------------------------------------

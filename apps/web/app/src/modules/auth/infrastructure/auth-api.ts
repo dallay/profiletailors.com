@@ -42,6 +42,7 @@ export type ApiError = {
   status?: number
   code?: string
   errorCode?: string
+  errorCategory?: string
   resetAt?: string
   upgradeOptions?: string[]
   results?: Array<{
@@ -168,6 +169,7 @@ async function requestRaw(
       {
         code: payload?.code,
         errorCode: payload?.errorCode,
+        errorCategory: payload?.errorCategory,
         results: payload?.results,
         resetAt: payload?.resetAt,
         upgradeOptions: payload?.upgradeOptions,
@@ -178,8 +180,13 @@ async function requestRaw(
   return response
 }
 
-async function request<T>(path: string, init: RequestInit = {}, token?: string | null): Promise<T> {
-  const response = await requestRaw(path, init, token)
+async function request<T>(
+  path: string,
+  init: RequestInit = {},
+  token?: string | null,
+  csrfProtected = false,
+): Promise<T> {
+  const response = await requestRaw(path, init, token, csrfProtected)
 
   // 204 No Content — return empty object cast to T
   if (response.status === 204) {
@@ -321,6 +328,23 @@ export type WorkspaceSummary = {
  */
 export async function fetchWorkspaces(token?: string | null): Promise<WorkspaceSummary[]> {
   return request<WorkspaceSummary[]>('/api/tenancy/workspaces', { method: 'GET' }, token)
+}
+
+export async function createWorkspace(
+  name: string,
+  token?: string | null,
+): Promise<WorkspaceSummary> {
+  const validatedName = workspaceNameSchema.parse(name)
+
+  return request<WorkspaceSummary>(
+    '/api/tenancy/workspaces',
+    {
+      method: 'POST',
+      body: JSON.stringify({ name: validatedName }),
+    },
+    token,
+    !token,
+  )
 }
 
 // ---------------------------------------------------------------------------

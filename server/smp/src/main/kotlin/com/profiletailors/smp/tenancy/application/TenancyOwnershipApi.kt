@@ -11,6 +11,8 @@ data class TransferWorkspaceOwnershipCommand(val targetPrincipalId: String) :
 
 data class WorkspaceOwnershipResult(val workspaceId: String, val ownerPrincipalIds: List<String>)
 
+data class CreateWorkspaceCommand(val name: String) : CommandWithResult<WorkspaceSummary>
+
 data class RenameWorkspaceCommand(val newName: String) : CommandWithResult<RenameWorkspaceResult>
 
 data class RenameWorkspaceResult(val workspaceId: String, val name: String)

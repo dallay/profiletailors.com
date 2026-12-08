@@ -1,6 +1,7 @@
 package com.profiletailors.smp.tenancy.infrastructure.http
 
 import com.profiletailors.common.domain.bus.Mediator
+import com.profiletailors.smp.tenancy.application.CreateWorkspaceCommand
 import com.profiletailors.smp.tenancy.application.GetWorkspacesForPrincipalQuery
 import com.profiletailors.smp.tenancy.application.RenameWorkspaceCommand
 import com.profiletailors.smp.tenancy.application.RenameWorkspaceResult
@@ -13,10 +14,12 @@ import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
+import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
+import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
@@ -33,6 +36,16 @@ class WorkspaceController(private val mediator: Mediator) {
     @GetMapping(version = "1")
     suspend fun listWorkspaces(): ResponseEntity<List<WorkspaceSummary>> =
         ResponseEntity.ok(mediator.send(GetWorkspacesForPrincipalQuery))
+
+    @Operation(
+        summary = "Create a new workspace",
+        description = "Creates a new workspace owned by the authenticated principal.",
+    )
+    @PostMapping(consumes = ["application/json"], version = "1")
+    suspend fun createWorkspace(@Valid @RequestBody request: CreateWorkspaceRequest): ResponseEntity<WorkspaceSummary> =
+        ResponseEntity.status(HttpStatus.CREATED).body(
+            mediator.send(CreateWorkspaceCommand(name = request.name)),
+        )
 
     @Operation(
         summary = "Rename the active workspace",
@@ -66,6 +79,18 @@ data class UpdateWorkspaceIconRequest(
         nullable = true,
     )
     val icon: String?,
+)
+
+@Schema(description = "Workspace creation request")
+data class CreateWorkspaceRequest(
+    @field:NotBlank(message = "Workspace name is required")
+    @field:Size(min = 1, max = 255, message = "Workspace name must be between 1 and 255 characters")
+    @field:Schema(
+        description = "The new workspace name",
+        example = "My Team Workspace",
+        required = true,
+    )
+    val name: String,
 )
 
 @Schema(description = "Workspace rename request")
