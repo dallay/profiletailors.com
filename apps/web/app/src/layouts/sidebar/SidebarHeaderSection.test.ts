@@ -119,6 +119,21 @@ describe('SidebarHeaderSection', () => {
     expect(wrapper.find('#sidebar-workspace-menu').exists()).toBe(false)
   })
 
+  it('clicking Add workspace emits create and closes the popover', async () => {
+    const wrapper = mountSection()
+    const trigger = wrapper.find('button[aria-haspopup="menu"]')
+    await trigger.trigger('click')
+    await nextTick()
+
+    const addButton = wrapper.find('[data-testid="sidebar-add-workspace"]')
+    expect(addButton.exists()).toBe(true)
+    await addButton.trigger('click')
+    await nextTick()
+
+    expect(wrapper.emitted('create')).toHaveLength(1)
+    expect(wrapper.find('#sidebar-workspace-menu').exists()).toBe(false)
+  })
+
   it('trigger exposes the full ARIA trio (haspopup, expanded, controls)', () => {
     const wrapper = mountSection()
     const trigger = wrapper.find('button[aria-haspopup="menu"]')

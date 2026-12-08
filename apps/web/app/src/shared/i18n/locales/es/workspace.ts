@@ -14,4 +14,11 @@ export default {
   iconModalDesc: 'Selecciona un icono que represente este espacio de trabajo.',
   workspaceNameRequired: 'Por favor, introduce un nombre para el espacio de trabajo.',
   workspaceNameTooLong: 'El nombre del espacio de trabajo debe tener 255 caracteres o menos.',
+  addWorkspace: 'Crear espacio de trabajo',
+  createModalTitle: 'Crear espacio de trabajo',
+  createModalDesc: 'Crea un espacio de trabajo para organizar canales, publicaciones y ajustes.',
+  create: 'Crear espacio de trabajo',
+  creating: 'Creando...',
+  createSuccess: 'Espacio de trabajo creado exitosamente.',
+  createFailed: 'No se pudo crear el espacio de trabajo.',
 }

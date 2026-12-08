@@ -12,7 +12,10 @@ const props = defineProps<{
   isLoading: boolean
 }>()
 
-const emit = defineEmits<(e: 'select', workspace: WorkspaceSummary) => void>()
+const emit = defineEmits<{
+  (e: 'select', workspace: WorkspaceSummary): void
+  (e: 'create'): void
+}>()
 
 const containerRef = ref<HTMLElement | null>(null)
 const triggerRef = ref<HTMLElement | null>(null)
@@ -26,6 +29,11 @@ const { open, toggle, close } = usePopoverDismissal({
 
 function selectWorkspace(ws: WorkspaceSummary) {
   emit('select', ws)
+  close()
+}
+
+function requestCreateWorkspace() {
+  emit('create')
   close()
 }
 
@@ -91,6 +99,8 @@ const isEmpty = computed(() => props.options.length === 0 && !props.isLoading)
       <button
         class="flex w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm text-text-secondary transition-colors hover:border-border-subtle hover:bg-bg-primary/70 hover:text-text-display"
         type="button"
+        data-testid="sidebar-add-workspace"
+        @click="requestCreateWorkspace"
       >
         <Plus class="size-4 shrink-0" />
         <span>Add workspace</span>

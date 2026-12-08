@@ -79,4 +79,15 @@ class R2dbcWorkspaceProvisioningServiceTest {
         assertNotEquals(first.workspaceId, second.workspaceId)
         assertNotEquals(statements[2]["id"], statements[6]["id"])
     }
+
+    @Test
+    fun `creates a named workspace with trimmed title and owner role`() = runTest {
+        val result = service.create(principalId, "  Acme Social  ")
+
+        assertEquals(4, statements.size)
+        assertEquals("Acme Social", result.name)
+        assertEquals("Acme Social", statements[0]["name"])
+        assertEquals(WorkspaceMembershipStatus.ACTIVE, result.membershipStatus)
+        assertEquals(UUID.fromString(principalId), statements[1]["ownerPrincipalId"])
+    }
 }

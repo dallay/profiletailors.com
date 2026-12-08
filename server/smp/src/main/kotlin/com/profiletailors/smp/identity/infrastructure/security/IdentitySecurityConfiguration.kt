@@ -210,11 +210,13 @@ class IdentitySecurityConfiguration {
     fun oidcPrincipalResolver(
         externalIdentityResolutionService: ExternalIdentityResolutionService,
         adminOperatorJitProvisioningService: AdminOperatorJitProvisioningService,
+        defaultWorkspaceEnsurer: com.profiletailors.smp.tenancy.application.DefaultWorkspaceEnsurer,
         @Value("\${spring.security.oauth2.client.provider.keycloak.issuer-uri}") issuer: String,
     ): OidcAuthenticatedPrincipalResolver = OidcAuthenticatedPrincipalResolver(
         externalIdentityResolutionService = externalIdentityResolutionService,
         expectedIssuer = issuer,
         adminOperatorJitProvisioningService = adminOperatorJitProvisioningService,
+        defaultWorkspaceEnsurer = defaultWorkspaceEnsurer,
     )
 
     @Bean

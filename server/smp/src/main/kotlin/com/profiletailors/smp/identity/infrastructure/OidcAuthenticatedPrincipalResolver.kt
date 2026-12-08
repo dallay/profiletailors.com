@@ -11,6 +11,7 @@ import com.profiletailors.smp.identity.application.ValidatedExternalIdentity
 import com.profiletailors.smp.identity.domain.AuthenticatedPrincipal
 import com.profiletailors.smp.identity.domain.PrincipalIdentityFacts
 import com.profiletailors.smp.identity.infrastructure.security.UnlinkedOidcIdentityException
+import com.profiletailors.smp.tenancy.application.DefaultWorkspaceEnsurer
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException
 import org.springframework.security.oauth2.core.OAuth2Error
 import org.springframework.security.oauth2.core.oidc.OidcIdToken
@@ -21,6 +22,7 @@ class OidcAuthenticatedPrincipalResolver(
     private val expectedIssuer: String,
     private val claimsExtractor: OidcAuthorizationClaimsExtractor = OidcAuthorizationClaimsExtractor(),
     private val adminOperatorJitProvisioningService: AdminOperatorJitProvisioningService? = null,
+    private val defaultWorkspaceEnsurer: DefaultWorkspaceEnsurer? = null,
 ) {
     suspend fun resolve(
         registrationId: String,
@@ -50,6 +52,10 @@ class OidcAuthenticatedPrincipalResolver(
         val organizationRoles = claimsExtractor.extractOrganizationRoles(registrationId, oidcUser, accessTokenClaims)
         val facts = externalIdentityResolutionService.resolve(identity)?.principal
             ?: resolveUnlinkedPrincipal(registrationId, oidcUser, identity, platformRoles)
+        if (registrationId != ADMIN_CLIENT_ID) {
+            val displayName = facts.displayIdentity ?: facts.username ?: facts.email ?: identity.subject
+            defaultWorkspaceEnsurer?.ensureForPrincipal(facts.principalId, displayName)
+        }
         return toAuthenticatedPrincipal(facts, identity, platformRoles, organizationRoles)
     }
 

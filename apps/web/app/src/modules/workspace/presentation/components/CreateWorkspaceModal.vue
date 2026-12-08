@@ -1,0 +1,138 @@
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { X } from '@lucide/vue'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Button } from '@profiletailors/vue-ui/shell/button'
+
+interface Props {
+  open: boolean
+  isCreating?: boolean
+  errorMessage?: string | null
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  isCreating: false,
+  errorMessage: null,
+})
+
+const emit = defineEmits<{
+  (e: 'update:open', value: boolean): void
+  (e: 'create', name: string): void
+}>()
+
+const { t } = useI18n()
+
+const MAX_WORKSPACE_NAME_LENGTH = 255
+
+const nameInput = ref('')
+const validationError = ref<string | null>(null)
+
+watch(
+  () => props.open,
+  (isOpen) => {
+    if (isOpen) {
+      nameInput.value = ''
+      validationError.value = null
+    }
+  },
+)
+
+function closeModal() {
+  if (props.isCreating) return
+  emit('update:open', false)
+}
+
+function submit() {
+  const trimmed = nameInput.value.trim()
+  if (!trimmed) {
+    validationError.value = t('workspace.workspaceNameRequired')
+    return
+  }
+  if (trimmed.length > MAX_WORKSPACE_NAME_LENGTH) {
+    validationError.value = t('workspace.workspaceNameTooLong')
+    return
+  }
+  validationError.value = null
+  emit('create', trimmed)
+}
+</script>
+
+<template>
+  <Dialog :open="open" @update:open="(v) => !isCreating && emit('update:open', v)">
+    <DialogContent
+      class="sm:max-w-md"
+      :show-close-button="false"
+    >
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <DialogTitle class="text-base font-medium text-text-display">
+            {{ t('workspace.createModalTitle') }}
+          </DialogTitle>
+          <DialogDescription class="mt-1 text-xs leading-5 text-text-secondary">
+            {{ t('workspace.createModalDesc') }}
+          </DialogDescription>
+        </div>
+        <button
+          type="button"
+          class="rounded-full p-1.5 text-text-secondary transition-colors hover:bg-bg-primary hover:text-text-display focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-display"
+          :aria-label="t('common.close')"
+          :disabled="isCreating"
+          @click="closeModal"
+        >
+          <X class="size-4" />
+        </button>
+      </div>
+
+      <form class="space-y-4" @submit.prevent="submit">
+        <div>
+          <label
+            for="create-workspace-name"
+            class="mb-1.5 block text-xs font-medium text-text-secondary"
+          >
+            {{ t('workspace.namePlaceholder') }}
+          </label>
+          <input
+            id="create-workspace-name"
+            v-model="nameInput"
+            type="text"
+            :maxlength="MAX_WORKSPACE_NAME_LENGTH"
+            :placeholder="t('workspace.namePlaceholder')"
+            :disabled="isCreating"
+            data-testid="create-workspace-name-input"
+            class="w-full rounded-xl border border-border-visible bg-bg-primary px-3 py-2 text-sm text-text-display placeholder:text-text-secondary/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-display"
+          >
+        </div>
+
+        <p v-if="validationError || errorMessage" role="alert" class="text-sm text-error">
+          {{ validationError ?? errorMessage }}
+        </p>
+
+        <div class="flex justify-end gap-2 border-t border-border-subtle pt-4">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            :disabled="isCreating"
+            @click="closeModal"
+          >
+            {{ t('workspace.cancel') }}
+          </Button>
+          <Button
+            type="submit"
+            size="sm"
+            :disabled="isCreating"
+            data-testid="create-workspace-submit"
+          >
+            {{ isCreating ? t('workspace.creating') : t('workspace.create') }}
+          </Button>
+        </div>
+      </form>
+    </DialogContent>
+  </Dialog>
+</template>

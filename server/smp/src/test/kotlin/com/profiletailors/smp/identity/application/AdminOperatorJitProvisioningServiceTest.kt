@@ -2,10 +2,12 @@ package com.profiletailors.smp.identity.application
 
 import com.profiletailors.common.domain.context.PrincipalType
 import com.profiletailors.common.domain.persistence.AtomicTransactionRunner
+import com.profiletailors.common.domain.workspace.WorkspaceMembershipStatus
 import com.profiletailors.smp.identity.domain.EmailStatus
 import com.profiletailors.smp.identity.domain.ExternalIdentityLink
 import com.profiletailors.smp.identity.domain.ExternalIdentityLinkStatus
 import com.profiletailors.smp.identity.domain.PrincipalIdentityFacts
+import com.profiletailors.smp.tenancy.application.WorkspaceProvisioningService
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -27,7 +29,22 @@ class AdminOperatorJitProvisioningServiceTest {
         val links = FakeLinkGateway()
         val lookup = FakePrincipalLookup()
         val registration = FakeRegistrationGateway()
-        val service = AdminOperatorJitProvisioningService(links, lookup, registration, DirectTxRunner)
+        val provisionedWorkspaces = mutableListOf<Pair<String, String>>()
+        val workspaceProvisioning = WorkspaceProvisioningService { principalId, displayName ->
+            provisionedWorkspaces.add(principalId to displayName)
+            WorkspaceProvisioningService.ProvisionedWorkspace(
+                workspaceId = "ws-default",
+                name = "$displayName's Workspace",
+                membershipStatus = WorkspaceMembershipStatus.ACTIVE,
+            )
+        }
+        val service = AdminOperatorJitProvisioningService(
+            links,
+            lookup,
+            registration,
+            DirectTxRunner,
+            workspaceProvisioning,
+        )
 
         val provisioned = service.provisionIfEligible(identity, setOf("PLATFORM_OWNER"))
 
@@ -37,6 +54,7 @@ class AdminOperatorJitProvisioningServiceTest {
         assertEquals(1, registration.createdPrincipalIds.size)
         assertEquals(1, links.createdLinks.size)
         assertEquals(provisioned?.principalId, links.createdLinks.single().principalId)
+        assertEquals(listOf(provisioned?.principalId to provisioned?.username), provisionedWorkspaces)
     }
 
     @Test

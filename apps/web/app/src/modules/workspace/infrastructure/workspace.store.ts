@@ -1,6 +1,10 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { type WorkspaceSummary, fetchWorkspaces } from '@modules/auth/infrastructure/auth-api'
+import {
+  type WorkspaceSummary,
+  createWorkspace as apiCreateWorkspace,
+  fetchWorkspaces,
+} from '@modules/auth/infrastructure/auth-api'
 
 const STORAGE_KEY = 'pt_active_workspace_id'
 const NAME_STORAGE_KEY = 'pt_active_workspace_name'
@@ -95,6 +99,13 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     }
   }
 
+  async function createWorkspace(name: string, token?: string | null): Promise<WorkspaceSummary> {
+    const created = await apiCreateWorkspace(name, token)
+    workspaces.value = [...workspaces.value, created]
+    setActiveWorkspaceId(created.workspaceId)
+    return created
+  }
+
   function $reset() {
     selectedWorkspaceId.value = null
     workspaceName.value = null
@@ -108,6 +119,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   return {
     activeWorkspace,
     activeWorkspaceId,
+    createWorkspace,
     isLoadingWorkspaces,
     loadWorkspaces,
     setActiveWorkspaceId,

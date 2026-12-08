@@ -14,6 +14,7 @@ import com.profiletailors.smp.identity.domain.ExternalIdentityLink
 import com.profiletailors.smp.identity.domain.ExternalIdentityLinkStatus
 import com.profiletailors.smp.identity.domain.PrincipalIdentityFacts
 import com.profiletailors.smp.identity.infrastructure.OidcAuthenticatedPrincipalResolver
+import com.profiletailors.smp.tenancy.application.DefaultWorkspaceEnsurer
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -103,10 +104,19 @@ class OidcAuthenticatedPrincipalResolverTest {
 
     @Test
     fun `resolves a linked principal through resolve or throw unlinked`() = runTest {
-        val principal = resolver(IdentityLookup()).resolveOrThrowUnlinked("pt-app", oidcUser())
+        val ensured = mutableListOf<Pair<String, String>>()
+        val resolver = OidcAuthenticatedPrincipalResolver(
+            externalIdentityResolutionService = ExternalIdentityResolutionService(LinkGateway(true), IdentityLookup()),
+            expectedIssuer = issuer,
+            defaultWorkspaceEnsurer = DefaultWorkspaceEnsurer { principalId, displayName ->
+                ensured.add(principalId to displayName)
+            },
+        )
+        val principal = resolver.resolveOrThrowUnlinked("pt-app", oidcUser())
 
         assertEquals("principal-1", principal.context.principalId)
         assertEquals("oidc:user-1", principal.context.subject)
+        assertEquals(listOf("principal-1" to "Human"), ensured)
     }
 
     @Test

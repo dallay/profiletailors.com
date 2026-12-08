@@ -323,6 +323,22 @@ export async function fetchWorkspaces(token?: string | null): Promise<WorkspaceS
   return request<WorkspaceSummary[]>('/api/tenancy/workspaces', { method: 'GET' }, token)
 }
 
+export async function createWorkspace(
+  name: string,
+  token?: string | null,
+): Promise<WorkspaceSummary> {
+  const validatedName = workspaceNameSchema.parse(name)
+
+  return request<WorkspaceSummary>(
+    '/api/tenancy/workspaces',
+    {
+      method: 'POST',
+      body: JSON.stringify({ name: validatedName }),
+    },
+    token,
+  )
+}
+
 // ---------------------------------------------------------------------------
 // Configured providers
 // ---------------------------------------------------------------------------

@@ -14,4 +14,11 @@ export default {
   changeIcon: 'Change icon',
   iconModalTitle: 'Choose workspace icon',
   iconModalDesc: 'Pick an icon that represents this workspace.',
+  addWorkspace: 'Add workspace',
+  createModalTitle: 'Create workspace',
+  createModalDesc: 'Create a workspace to organize channels, posts, and team settings.',
+  create: 'Create workspace',
+  creating: 'Creating...',
+  createSuccess: 'Workspace created successfully.',
+  createFailed: 'Unable to create workspace.',
 }
