@@ -156,6 +156,7 @@ vi.mock('@modules/workspace/infrastructure/workspace.store', () => ({
     workspaces: [],
     isLoadingWorkspaces: false,
     loadWorkspaces: loadWorkspacesMock,
+    createWorkspace: createWorkspaceMock,
     setActiveWorkspaceId: vi.fn(),
   }),
 }))
@@ -220,9 +221,12 @@ vi.mock('@modules/publishing/application/useQueuedCounts', () => ({
   }),
 }))
 
+const createWorkspaceMock = vi.hoisted(() => vi.fn())
+const focusTriggerMock = vi.hoisted(() => vi.fn())
 const toastError = vi.hoisted(() => vi.fn())
+const toastSuccess = vi.hoisted(() => vi.fn())
 vi.mock('vue-sonner', () => ({
-  toast: { error: toastError },
+  toast: { error: toastError, success: toastSuccess },
 }))
 
 vi.mock('@/components/ui/sonner', () => ({
@@ -267,7 +271,30 @@ vi.mock('@layouts/UploadProgressToast.vue', () => ({
 }))
 
 vi.mock('@layouts/sidebar/SidebarHeaderSection.vue', () => ({
-  default: { template: '<div class="sidebar-header" />' },
+  default: {
+    name: 'SidebarHeaderSection',
+    emits: ['select', 'create'],
+    setup(_props: unknown, { expose }: { expose: (exposed: Record<string, unknown>) => void }) {
+      expose({ focusTrigger: focusTriggerMock })
+      return {}
+    },
+    template:
+      '<div class="sidebar-header"><button data-testid="stub-open-create-workspace" @click="$emit(\'create\')">Add</button></div>',
+  },
+}))
+
+vi.mock('@modules/workspace/presentation/components/CreateWorkspaceModal.vue', () => ({
+  default: {
+    name: 'CreateWorkspaceModal',
+    props: ['open', 'isCreating', 'errorMessage'],
+    emits: ['update:open', 'create', 'close-auto-focus'],
+    template: `
+      <div v-if="open" data-testid="stub-create-workspace-modal" :data-error="errorMessage ?? ''">
+        <button data-testid="stub-submit-workspace" @click="$emit('create', 'New Team')">Submit</button>
+        <button data-testid="stub-close-focus" @click="$emit('close-auto-focus', $event)">CloseFocus</button>
+      </div>
+    `,
+  },
 }))
 
 vi.mock('@layouts/sidebar/SidebarNavSection.vue', () => ({
@@ -738,6 +765,79 @@ describe('AppShell workspace bootstrap', () => {
     await flushPromises()
 
     expect(loadWorkspacesMock).not.toHaveBeenCalled()
+
+    wrapper.unmount()
+  })
+})
+
+describe('AppShell workspace creation flow', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    authState.isAuthenticated = true
+    authState.accessToken = 'token-1'
+    authState.user.emailStatus = 'VERIFIED'
+    authState.resendVerificationStatus = 'idle'
+    authState.resendVerificationError = null
+  })
+
+  it('opens modal, creates workspace, shows toast, and closes modal on success', async () => {
+    createWorkspaceMock.mockResolvedValue({
+      workspaceId: 'ws-new',
+      name: 'New Team',
+      role: 'OWNER',
+      icon: null,
+    })
+
+    const wrapper = mount(AppShell, {
+      global: { mocks: { $t: (key: string) => key } },
+    })
+
+    await wrapper.find('[data-testid="stub-open-create-workspace"]').trigger('click')
+    expect(wrapper.find('[data-testid="stub-create-workspace-modal"]').exists()).toBe(true)
+
+    await wrapper.find('[data-testid="stub-submit-workspace"]').trigger('click')
+    await flushPromises()
+
+    expect(createWorkspaceMock).toHaveBeenCalledWith('New Team', 'token-1')
+    expect(toastSuccess).toHaveBeenCalledWith('workspace.createSuccess')
+    expect(wrapper.find('[data-testid="stub-create-workspace-modal"]').exists()).toBe(false)
+
+    wrapper.unmount()
+  })
+
+  it('maps 400 and unexpected errors to translated messages without leaking raw error text', async () => {
+    createWorkspaceMock.mockRejectedValueOnce(Object.assign(new Error('Raw 400'), { status: 400 }))
+    createWorkspaceMock.mockRejectedValueOnce(new Error('Sensitive internal stack'))
+
+    const wrapper = mount(AppShell, {
+      global: { mocks: { $t: (key: string) => key } },
+    })
+
+    await wrapper.find('[data-testid="stub-open-create-workspace"]').trigger('click')
+    await wrapper.find('[data-testid="stub-submit-workspace"]').trigger('click')
+    await flushPromises()
+    expect(
+      wrapper.find('[data-testid="stub-create-workspace-modal"]').attributes('data-error'),
+    ).toBe('workspace.workspaceNameRequired')
+
+    await wrapper.find('[data-testid="stub-submit-workspace"]').trigger('click')
+    await flushPromises()
+    expect(
+      wrapper.find('[data-testid="stub-create-workspace-modal"]').attributes('data-error'),
+    ).toBe('workspace.createFailed')
+
+    wrapper.unmount()
+  })
+
+  it('returns focus to the workspace switcher trigger on modal close-auto-focus', async () => {
+    const wrapper = mount(AppShell, {
+      global: { mocks: { $t: (key: string) => key } },
+    })
+
+    await wrapper.find('[data-testid="stub-open-create-workspace"]').trigger('click')
+    await wrapper.find('[data-testid="stub-close-focus"]').trigger('click')
+
+    expect(focusTriggerMock).toHaveBeenCalledTimes(1)
 
     wrapper.unmount()
   })

@@ -139,6 +139,16 @@ describe('SidebarHeaderSection', () => {
     expect(wrapper.find('#sidebar-workspace-menu').exists()).toBe(false)
   })
 
+  it('focusTrigger focuses the workspace switcher trigger button', () => {
+    const wrapper = mountSection()
+    const trigger = wrapper.find('button[aria-haspopup="menu"]')
+
+    ;(wrapper.vm as unknown as { focusTrigger: () => void }).focusTrigger()
+
+    expect(document.activeElement).toBe(trigger.element)
+    wrapper.unmount()
+  })
+
   it('trigger exposes the full ARIA trio (haspopup, expanded, controls)', () => {
     const wrapper = mountSection()
     const trigger = wrapper.find('button[aria-haspopup="menu"]')

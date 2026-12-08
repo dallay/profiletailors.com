@@ -81,4 +81,38 @@ describe('CreateWorkspaceModal', () => {
     expect(input.attributes('aria-invalid')).toBe('true')
     expect(input.attributes('aria-describedby')).toBe('create-workspace-error')
   })
+
+  it('rejects names longer than 255 characters and resets state on reopen', async () => {
+    const wrapper = mount(CreateWorkspaceModal, {
+      props: { open: true },
+      attachTo: document.body,
+    })
+
+    const input = wrapper.find('[data-testid="create-workspace-name-input"]')
+    await input.setValue('a'.repeat(256))
+    await wrapper.find('form').trigger('submit')
+
+    expect(wrapper.find('[role="alert"]').text()).toBe('workspace.workspaceNameTooLong')
+    expect(document.activeElement).toBe(input.element)
+    expect(wrapper.emitted('create')).toBeUndefined()
+
+    await wrapper.setProps({ open: false })
+    await wrapper.setProps({ open: true })
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+
+    wrapper.unmount()
+  })
+
+  it('closes via cancel button unless creation is in progress', async () => {
+    const wrapper = mount(CreateWorkspaceModal, {
+      props: { open: true, isCreating: true },
+    })
+
+    await wrapper.find('button[aria-label="common.close"]').trigger('click')
+    expect(wrapper.emitted('update:open')).toBeUndefined()
+
+    await wrapper.setProps({ isCreating: false })
+    await wrapper.find('button[aria-label="common.close"]').trigger('click')
+    expect(wrapper.emitted('update:open')).toEqual([[false]])
+  })
 })
