@@ -42,12 +42,19 @@ describe('CreateWorkspaceModal', () => {
   it('shows validation error when submitting a blank workspace name', async () => {
     const wrapper = mount(CreateWorkspaceModal, {
       props: { open: true },
+      attachTo: document.body,
     })
 
     await wrapper.find('form').trigger('submit')
 
-    expect(wrapper.find('[role="alert"]').text()).toBe('workspace.workspaceNameRequired')
+    const input = wrapper.get('input')
+    const alert = wrapper.get('[role="alert"]')
+    expect(alert.text()).toBe('workspace.workspaceNameRequired')
+    expect(input.attributes('aria-invalid')).toBe('true')
+    expect(input.attributes('aria-describedby')).toBe(alert.attributes('id'))
+    expect(document.activeElement).toBe(input.element)
     expect(wrapper.emitted('create')).toBeUndefined()
+    wrapper.unmount()
   })
 
   it('emits trimmed workspace name on valid submit', async () => {

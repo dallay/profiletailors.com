@@ -24,6 +24,7 @@ import {
   PROVIDER_ACTIONS,
   type ProviderCatalogItem,
 } from '@shared/lib/provider-presentation'
+import type { ApiError } from '@modules/auth/infrastructure/auth-api'
 import { useAuthStore } from '@modules/auth/infrastructure/auth.store'
 import { useSettingsStore } from '@modules/settings/infrastructure/settings.store'
 import { useWorkspaceStore } from '@modules/workspace/infrastructure/workspace.store'
@@ -56,6 +57,7 @@ const publishingStore = usePublishingStore()
 const showCookieSettings = ref(false)
 const showChangelogModal = ref(false)
 const showCreateWorkspaceModal = ref(false)
+const workspaceSwitcherTrigger = shallowRef<HTMLElement | null>(null)
 const isCreatingWorkspace = ref(false)
 const createWorkspaceError = ref<string | null>(null)
 const changelog = useChangelog()
@@ -199,9 +201,18 @@ function selectWorkspace(ws: { workspaceId: string }) {
   workspace.setActiveWorkspaceId(ws.workspaceId)
 }
 
-function openCreateWorkspaceModal() {
+function openCreateWorkspaceModal(trigger: HTMLElement | null) {
+  workspaceSwitcherTrigger.value = trigger
   createWorkspaceError.value = null
   showCreateWorkspaceModal.value = true
+}
+
+function restoreWorkspaceSwitcherFocus(event: Event) {
+  const trigger = workspaceSwitcherTrigger.value
+  if (!trigger?.isConnected) return
+
+  event.preventDefault()
+  trigger.focus()
 }
 
 async function handleCreateWorkspace(name: string) {
@@ -212,8 +223,12 @@ async function handleCreateWorkspace(name: string) {
     showCreateWorkspaceModal.value = false
     toast.success(t('workspace.createSuccess'))
   } catch (err) {
-    createWorkspaceError.value =
-      err instanceof Error ? err.message : t('workspace.createFailed')
+    const apiError = err as ApiError | null
+    createWorkspaceError.value = t(
+      apiError?.errorCategory === 'VALIDATION'
+        ? 'workspace.createInvalidName'
+        : 'workspace.createFailed',
+    )
   } finally {
     isCreatingWorkspace.value = false
   }
@@ -489,6 +504,7 @@ onBeforeUnmount(() => {
           v-model:open="showCreateWorkspaceModal"
           :is-creating="isCreatingWorkspace"
           :error-message="createWorkspaceError"
+          @close-auto-focus="restoreWorkspaceSwitcherFocus"
           @create="handleCreateWorkspace"
         />
         <ChangelogModal

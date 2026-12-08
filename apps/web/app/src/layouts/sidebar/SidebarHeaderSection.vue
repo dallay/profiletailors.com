@@ -14,7 +14,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'select', workspace: WorkspaceSummary): void
-  (e: 'create'): void
+  (e: 'create', trigger: HTMLElement | null): void
 }>()
 
 const containerRef = ref<HTMLElement | null>(null)
@@ -33,7 +33,7 @@ function selectWorkspace(ws: WorkspaceSummary) {
 }
 
 function requestCreateWorkspace() {
-  emit('create')
+  emit('create', triggerRef.value)
   close()
 }
 

@@ -20,5 +20,6 @@ export default {
   create: 'Crear espacio de trabajo',
   creating: 'Creando...',
   createSuccess: 'Espacio de trabajo creado exitosamente.',
+  createInvalidName: 'Introduce un nombre de espacio de trabajo de entre 1 y 255 caracteres.',
   createFailed: 'No se pudo crear el espacio de trabajo.',
 }

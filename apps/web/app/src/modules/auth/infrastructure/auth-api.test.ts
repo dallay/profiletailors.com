@@ -1315,3 +1315,27 @@ describe('proxyImageUrl', () => {
     )
   })
 })
+
+describe('createWorkspace', () => {
+  it('fetches a CSRF token before creating a workspace on a fresh BFF page', async () => {
+    vi.resetModules()
+    const { createWorkspace } = await import('./auth-api')
+    const summary = { workspaceId: 'ws-created', name: 'Team', role: 'OWNER', icon: null }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ token: 'csrf-test-token' })))
+      .mockResolvedValueOnce(new Response(JSON.stringify(summary), { status: 201 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(createWorkspace('Team')).resolves.toEqual(summary)
+
+    expect(fetchMock.mock.calls[0]?.[0]).toMatch(/\/api\/auth\/csrf$/)
+    expect(fetchMock.mock.calls[1]?.[0]).toMatch(/\/api\/tenancy\/workspaces$/)
+    expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'X-CSRF-TOKEN': 'csrf-test-token' },
+      body: JSON.stringify({ name: 'Team' }),
+    })
+  })
+})

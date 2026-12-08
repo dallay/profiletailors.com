@@ -4,6 +4,7 @@ import com.profiletailors.common.domain.Service
 import com.profiletailors.common.domain.bus.command.CommandWithResultHandler
 import com.profiletailors.common.domain.context.PrincipalContextProvider
 import com.profiletailors.common.domain.persistence.AtomicTransactionRunner
+import com.profiletailors.smp.tenancy.domain.WorkspaceCreator
 
 @Service
 internal class CreateWorkspaceHandler(
@@ -19,7 +20,7 @@ internal class CreateWorkspaceHandler(
         require(trimmedName.length <= MAX_NAME_LENGTH) { "Workspace name cannot exceed $MAX_NAME_LENGTH characters." }
 
         val created = transactionRunner.runAtomically {
-            workspaceCreator.create(principalContext.principalId, trimmedName)
+            workspaceCreator.create(principalContext.principalId, principalContext.principalType, trimmedName)
         }
 
         return WorkspaceSummary(

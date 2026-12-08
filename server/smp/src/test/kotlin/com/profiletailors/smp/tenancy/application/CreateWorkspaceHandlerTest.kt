@@ -4,7 +4,8 @@ import com.profiletailors.common.domain.context.PrincipalContext
 import com.profiletailors.common.domain.context.PrincipalContextProvider
 import com.profiletailors.common.domain.context.PrincipalType
 import com.profiletailors.common.domain.persistence.AtomicTransactionRunner
-import com.profiletailors.common.domain.workspace.WorkspaceMembershipStatus
+import com.profiletailors.smp.tenancy.domain.CreatedWorkspace
+import com.profiletailors.smp.tenancy.domain.WorkspaceCreator
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -14,7 +15,7 @@ import kotlin.test.assertFailsWith
 class CreateWorkspaceHandlerTest {
     private val principalContext = PrincipalContext(
         principalId = "e6ff7f1f-08ce-47e7-b6bd-6af25a207d05",
-        principalType = PrincipalType.USER,
+        principalType = PrincipalType.SERVICE_ACCOUNT,
         subject = "user-1",
         provider = "keycloak",
         displayIdentity = "Yuniel",
@@ -32,15 +33,14 @@ class CreateWorkspaceHandlerTest {
 
     @Test
     fun `creates workspace with trimmed name and returns owner summary`() = runTest {
-        val captured = mutableListOf<Pair<String, String>>()
+        val captured = mutableListOf<Triple<String, PrincipalType, String>>()
         val handler = CreateWorkspaceHandler(
             principalContextProvider = principalContextProvider,
-            workspaceCreator = WorkspaceCreator { principalId, name ->
-                captured.add(principalId to name)
-                WorkspaceProvisioningService.ProvisionedWorkspace(
+            workspaceCreator = WorkspaceCreator { principalId, principalType, name ->
+                captured.add(Triple(principalId, principalType, name))
+                CreatedWorkspace(
                     workspaceId = "ws-created-1",
                     name = name,
-                    membershipStatus = WorkspaceMembershipStatus.ACTIVE,
                 )
             },
             transactionRunner = directTxRunner,
@@ -48,7 +48,10 @@ class CreateWorkspaceHandlerTest {
 
         val result = handler.handle(CreateWorkspaceCommand("  Product Marketing  "))
 
-        assertEquals(listOf(principalContext.principalId to "Product Marketing"), captured)
+        assertEquals(
+            listOf(Triple(principalContext.principalId, PrincipalType.SERVICE_ACCOUNT, "Product Marketing")),
+            captured,
+        )
         assertEquals("ws-created-1", result.workspaceId)
         assertEquals("Product Marketing", result.name)
         assertEquals("OWNER", result.role)
@@ -59,7 +62,7 @@ class CreateWorkspaceHandlerTest {
     fun `rejects blank or oversized workspace names`() = runTest {
         val handler = CreateWorkspaceHandler(
             principalContextProvider = principalContextProvider,
-            workspaceCreator = WorkspaceCreator { _, _ -> error("Should not be called") },
+            workspaceCreator = WorkspaceCreator { _, _, _ -> error("Should not be called") },
             transactionRunner = directTxRunner,
         )
 
