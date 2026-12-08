@@ -1,0 +1,8 @@
+databaseChangeLog:
+  - changeSet:
+      id: publishing-002-prepare-content-templates-uuid
+      author: yacosta738
+      context: "@uuid-native-identifiers"
+      changes:
+        - sql:
+            sql: ALTER TABLE publishing_content_templates DROP CONSTRAINT IF EXISTS fk_publishing_content_templates_workspace
