@@ -58,6 +58,7 @@ const showChangelogModal = ref(false)
 const showCreateWorkspaceModal = ref(false)
 const isCreatingWorkspace = ref(false)
 const createWorkspaceError = ref<string | null>(null)
+const sidebarHeaderRef = ref<InstanceType<typeof SidebarHeaderSection> | null>(null)
 const changelog = useChangelog()
 const router = useRouter()
 const route = useRoute()
@@ -204,6 +205,18 @@ function openCreateWorkspaceModal() {
   showCreateWorkspaceModal.value = true
 }
 
+function handleCreateWorkspaceCloseFocus(event: Event) {
+  event.preventDefault()
+  sidebarHeaderRef.value?.focusTrigger()
+}
+
+function mapCreateWorkspaceError(err: unknown): string {
+  if (err && typeof err === 'object' && 'status' in err && err.status === 400) {
+    return t('workspace.workspaceNameRequired')
+  }
+  return t('workspace.createFailed')
+}
+
 async function handleCreateWorkspace(name: string) {
   isCreatingWorkspace.value = true
   createWorkspaceError.value = null
@@ -212,8 +225,7 @@ async function handleCreateWorkspace(name: string) {
     showCreateWorkspaceModal.value = false
     toast.success(t('workspace.createSuccess'))
   } catch (err) {
-    createWorkspaceError.value =
-      err instanceof Error ? err.message : t('workspace.createFailed')
+    createWorkspaceError.value = mapCreateWorkspaceError(err)
   } finally {
     isCreatingWorkspace.value = false
   }
@@ -317,6 +329,7 @@ onBeforeUnmount(() => {
   >
     <template #header>
       <SidebarHeaderSection
+        ref="sidebarHeaderRef"
         :active-workspace="workspace.activeWorkspace"
         :options="workspace.workspaces"
         :is-loading="workspace.isLoadingWorkspaces"
@@ -490,6 +503,7 @@ onBeforeUnmount(() => {
           :is-creating="isCreatingWorkspace"
           :error-message="createWorkspaceError"
           @create="handleCreateWorkspace"
+          @close-auto-focus="handleCreateWorkspaceCloseFocus"
         />
         <ChangelogModal
           v-model:open="showChangelogModal"

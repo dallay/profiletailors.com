@@ -18,6 +18,7 @@ import {
   getBffSession,
   logoutBffSession,
   buildBffLoginUrl,
+  createWorkspace,
   fetchWorkspaces,
   type AuthTokens,
   type CurrentUserProfile,
@@ -1277,6 +1278,54 @@ describe('fetchWorkspaces', () => {
     await fetchWorkspaces('access-token')
 
     expect(fetchHeaders(fetchMock).Authorization).toBe('Bearer access-token')
+  })
+})
+
+describe('createWorkspace', () => {
+  it('acquires a CSRF token and posts to /api/tenancy/workspaces with X-CSRF-TOKEN', async () => {
+    mockFetch(new Response(null, { status: 204 }))
+    await logoutBffSession().catch(() => undefined)
+
+    const created = {
+      workspaceId: 'e6ff7f1f-08ce-47e7-b6bd-6af25a207d05',
+      name: 'Growth Team',
+      role: 'OWNER',
+      icon: null,
+    }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ token: 'csrf-tok-123' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(created), {
+          status: 201,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await createWorkspace('  Growth Team  ')
+
+    expect(result).toEqual(created)
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      'http://localhost:7638/api/auth/csrf',
+      expect.objectContaining({ credentials: 'include' }),
+    )
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      'http://localhost:7638/api/tenancy/workspaces',
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'include',
+        body: JSON.stringify({ name: 'Growth Team' }),
+      }),
+    )
+    expect(fetchHeaders(fetchMock, 1)['X-CSRF-TOKEN']).toBe('csrf-tok-123')
   })
 })
 

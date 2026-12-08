@@ -3,8 +3,9 @@ package com.profiletailors.smp.tenancy.infrastructure
 import com.profiletailors.common.domain.Service
 import com.profiletailors.common.domain.context.PrincipalType
 import com.profiletailors.common.domain.workspace.WorkspaceMembershipStatus
-import com.profiletailors.smp.tenancy.application.WorkspaceCreator
 import com.profiletailors.smp.tenancy.application.WorkspaceProvisioningService
+import com.profiletailors.smp.tenancy.domain.CreatedWorkspace
+import com.profiletailors.smp.tenancy.domain.WorkspaceCreator
 import com.profiletailors.smp.tenancy.domain.WorkspaceStatus
 import kotlinx.coroutines.reactor.awaitSingle
 import org.springframework.r2dbc.core.DatabaseClient
@@ -25,8 +26,14 @@ class R2dbcWorkspaceProvisioningService(private val databaseClient: DatabaseClie
         return insertWorkspace(principalId, workspaceName)
     }
 
-    override suspend fun create(principalId: String, name: String): WorkspaceProvisioningService.ProvisionedWorkspace =
-        insertWorkspace(principalId, name.trim())
+    override suspend fun create(principalId: String, name: String): CreatedWorkspace {
+        val provisioned = insertWorkspace(principalId, name.trim())
+        return CreatedWorkspace(
+            workspaceId = provisioned.workspaceId,
+            name = provisioned.name,
+            membershipStatus = provisioned.membershipStatus,
+        )
+    }
 
     private suspend fun insertWorkspace(
         principalId: String,

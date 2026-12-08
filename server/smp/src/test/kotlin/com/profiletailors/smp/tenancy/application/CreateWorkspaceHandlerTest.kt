@@ -5,6 +5,8 @@ import com.profiletailors.common.domain.context.PrincipalContextProvider
 import com.profiletailors.common.domain.context.PrincipalType
 import com.profiletailors.common.domain.persistence.AtomicTransactionRunner
 import com.profiletailors.common.domain.workspace.WorkspaceMembershipStatus
+import com.profiletailors.smp.tenancy.domain.CreatedWorkspace
+import com.profiletailors.smp.tenancy.domain.WorkspaceCreator
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -20,24 +22,24 @@ class CreateWorkspaceHandlerTest {
         displayIdentity = "Yuniel",
     )
 
-    private val principalContextProvider = object : PrincipalContextProvider {
-        override suspend fun current(): PrincipalContext = principalContext
-
-        override suspend fun require(): PrincipalContext = principalContext
-    }
-
     private val directTxRunner = object : AtomicTransactionRunner {
         override suspend fun <T : Any> runAtomically(block: suspend () -> T): T = block()
+    }
+
+    private fun providerFor(context: PrincipalContext) = object : PrincipalContextProvider {
+        override suspend fun current(): PrincipalContext = context
+
+        override suspend fun require(): PrincipalContext = context
     }
 
     @Test
     fun `creates workspace with trimmed name and returns owner summary`() = runTest {
         val captured = mutableListOf<Pair<String, String>>()
         val handler = CreateWorkspaceHandler(
-            principalContextProvider = principalContextProvider,
+            principalContextProvider = providerFor(principalContext),
             workspaceCreator = WorkspaceCreator { principalId, name ->
                 captured.add(principalId to name)
-                WorkspaceProvisioningService.ProvisionedWorkspace(
+                CreatedWorkspace(
                     workspaceId = "ws-created-1",
                     name = name,
                     membershipStatus = WorkspaceMembershipStatus.ACTIVE,
@@ -56,9 +58,30 @@ class CreateWorkspaceHandlerTest {
     }
 
     @Test
+    fun `rejects non-user principals before starting a transaction`() = runTest {
+        val serviceAccountContext = principalContext.copy(principalType = PrincipalType.SERVICE_ACCOUNT)
+        var transactionStarted = false
+        val handler = CreateWorkspaceHandler(
+            principalContextProvider = providerFor(serviceAccountContext),
+            workspaceCreator = WorkspaceCreator { _, _ -> error("Should not be called") },
+            transactionRunner = object : AtomicTransactionRunner {
+                override suspend fun <T : Any> runAtomically(block: suspend () -> T): T {
+                    transactionStarted = true
+                    return block()
+                }
+            },
+        )
+
+        assertFailsWith<WorkspaceOwnerAccessDeniedException> {
+            handler.handle(CreateWorkspaceCommand("Service Workspace"))
+        }
+        assertEquals(false, transactionStarted)
+    }
+
+    @Test
     fun `rejects blank or oversized workspace names`() = runTest {
         val handler = CreateWorkspaceHandler(
-            principalContextProvider = principalContextProvider,
+            principalContextProvider = providerFor(principalContext),
             workspaceCreator = WorkspaceCreator { _, _ -> error("Should not be called") },
             transactionRunner = directTxRunner,
         )

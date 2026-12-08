@@ -10,6 +10,10 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }))
 
+vi.mock('vue-i18n', () => ({
+  useI18n: () => ({ t: (key: string) => key }),
+}))
+
 vi.mock('@shared/components/WorkspaceAvatar.vue', () => ({
   default: { name: 'WorkspaceAvatar', template: '<div class="workspace-avatar" />' },
 }))
@@ -127,6 +131,7 @@ describe('SidebarHeaderSection', () => {
 
     const addButton = wrapper.find('[data-testid="sidebar-add-workspace"]')
     expect(addButton.exists()).toBe(true)
+    expect(addButton.text()).toContain('workspace.addWorkspace')
     await addButton.trigger('click')
     await nextTick()
 

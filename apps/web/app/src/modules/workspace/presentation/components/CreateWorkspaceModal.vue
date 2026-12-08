@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from '@lucide/vue'
 import {
@@ -24,14 +24,19 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<{
   (e: 'update:open', value: boolean): void
   (e: 'create', name: string): void
+  (e: 'close-auto-focus', event: Event): void
 }>()
 
 const { t } = useI18n()
 
 const MAX_WORKSPACE_NAME_LENGTH = 255
+const ERROR_ID = 'create-workspace-error'
 
+const inputRef = ref<HTMLInputElement | null>(null)
 const nameInput = ref('')
 const validationError = ref<string | null>(null)
+
+const displayedError = computed(() => validationError.value ?? props.errorMessage)
 
 watch(
   () => props.open,
@@ -52,10 +57,12 @@ function submit() {
   const trimmed = nameInput.value.trim()
   if (!trimmed) {
     validationError.value = t('workspace.workspaceNameRequired')
+    inputRef.value?.focus()
     return
   }
   if (trimmed.length > MAX_WORKSPACE_NAME_LENGTH) {
     validationError.value = t('workspace.workspaceNameTooLong')
+    inputRef.value?.focus()
     return
   }
   validationError.value = null
@@ -68,6 +75,7 @@ function submit() {
     <DialogContent
       class="sm:max-w-md"
       :show-close-button="false"
+      @close-auto-focus="(event: Event) => emit('close-auto-focus', event)"
     >
       <div class="flex items-start justify-between gap-4">
         <div>
@@ -99,18 +107,21 @@ function submit() {
           </label>
           <input
             id="create-workspace-name"
+            ref="inputRef"
             v-model="nameInput"
             type="text"
             :maxlength="MAX_WORKSPACE_NAME_LENGTH"
             :placeholder="t('workspace.namePlaceholder')"
             :disabled="isCreating"
+            :aria-invalid="displayedError ? 'true' : undefined"
+            :aria-describedby="displayedError ? ERROR_ID : undefined"
             data-testid="create-workspace-name-input"
             class="w-full rounded-xl border border-border-visible bg-bg-primary px-3 py-2 text-sm text-text-display placeholder:text-text-secondary/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-display"
           >
         </div>
 
-        <p v-if="validationError || errorMessage" role="alert" class="text-sm text-error">
-          {{ validationError ?? errorMessage }}
+        <p v-if="displayedError" :id="ERROR_ID" role="alert" class="text-sm text-error">
+          {{ displayedError }}
         </p>
 
         <div class="flex justify-end gap-2 border-t border-border-subtle pt-4">

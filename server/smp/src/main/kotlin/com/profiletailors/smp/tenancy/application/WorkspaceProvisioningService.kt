@@ -25,7 +25,3 @@ fun interface WorkspaceProvisioningService {
      */
     suspend fun provisionDefaultWorkspace(principalId: String, displayName: String): ProvisionedWorkspace
 }
-
-fun interface WorkspaceCreator {
-    suspend fun create(principalId: String, name: String): WorkspaceProvisioningService.ProvisionedWorkspace
-}

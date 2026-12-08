@@ -39,15 +39,24 @@ vi.mock('@lucide/vue', () => ({
 }))
 
 describe('CreateWorkspaceModal', () => {
-  it('shows validation error when submitting a blank workspace name', async () => {
+  it('shows accessible validation error and focuses input when submitting a blank workspace name', async () => {
     const wrapper = mount(CreateWorkspaceModal, {
       props: { open: true },
+      attachTo: document.body,
     })
 
     await wrapper.find('form').trigger('submit')
 
-    expect(wrapper.find('[role="alert"]').text()).toBe('workspace.workspaceNameRequired')
+    const input = wrapper.find('[data-testid="create-workspace-name-input"]')
+    const alert = wrapper.find('[role="alert"]')
+    expect(alert.text()).toBe('workspace.workspaceNameRequired')
+    expect(alert.attributes('id')).toBe('create-workspace-error')
+    expect(input.attributes('aria-invalid')).toBe('true')
+    expect(input.attributes('aria-describedby')).toBe('create-workspace-error')
+    expect(document.activeElement).toBe(input.element)
     expect(wrapper.emitted('create')).toBeUndefined()
+
+    wrapper.unmount()
   })
 
   it('emits trimmed workspace name on valid submit', async () => {
@@ -62,11 +71,14 @@ describe('CreateWorkspaceModal', () => {
     expect(wrapper.emitted('create')).toEqual([['Brand Studio']])
   })
 
-  it('displays server error message when provided', () => {
+  it('displays server error message with aria attributes when provided', () => {
     const wrapper = mount(CreateWorkspaceModal, {
       props: { open: true, errorMessage: 'Server error' },
     })
 
+    const input = wrapper.find('[data-testid="create-workspace-name-input"]')
     expect(wrapper.find('[role="alert"]').text()).toBe('Server error')
+    expect(input.attributes('aria-invalid')).toBe('true')
+    expect(input.attributes('aria-describedby')).toBe('create-workspace-error')
   })
 })

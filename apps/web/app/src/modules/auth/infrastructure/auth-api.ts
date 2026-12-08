@@ -178,8 +178,13 @@ async function requestRaw(
   return response
 }
 
-async function request<T>(path: string, init: RequestInit = {}, token?: string | null): Promise<T> {
-  const response = await requestRaw(path, init, token)
+async function request<T>(
+  path: string,
+  init: RequestInit = {},
+  token?: string | null,
+  csrfProtected = false,
+): Promise<T> {
+  const response = await requestRaw(path, init, token, csrfProtected)
 
   // 204 No Content — return empty object cast to T
   if (response.status === 204) {
@@ -336,6 +341,7 @@ export async function createWorkspace(
       body: JSON.stringify({ name: validatedName }),
     },
     token,
+    true,
   )
 }
 
