@@ -135,6 +135,9 @@ class OidcAuthenticatedPrincipalResolverTest {
             externalIdentityResolutionService = ExternalIdentityResolutionService(linkGateway, identityLookup),
             expectedIssuer = issuer,
             adminOperatorJitProvisioningService = jitService,
+            defaultWorkspaceEnsurer = DefaultWorkspaceEnsurer { _, _ ->
+                error("pt-admin login must not provision default workspaces")
+            },
         )
         val adminToken = oidcIdToken(audience = listOf("pt-admin"), azp = "pt-admin", acr = "2")
         val accessClaims = mapOf("resource_access" to mapOf("pt-admin" to mapOf("roles" to listOf("PLATFORM_OWNER"))))
@@ -166,6 +169,9 @@ class OidcAuthenticatedPrincipalResolverTest {
             externalIdentityResolutionService = ExternalIdentityResolutionService(linkGateway, identityLookup),
             expectedIssuer = issuer,
             adminOperatorJitProvisioningService = jitService,
+            defaultWorkspaceEnsurer = DefaultWorkspaceEnsurer { _, _ ->
+                error("pt-admin login must not provision default workspaces")
+            },
         )
         val adminToken = oidcIdToken(audience = listOf("pt-admin"), azp = "pt-admin", acr = "2")
 

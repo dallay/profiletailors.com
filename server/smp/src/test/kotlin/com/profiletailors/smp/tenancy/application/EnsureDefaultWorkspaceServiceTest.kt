@@ -58,4 +58,36 @@ class EnsureDefaultWorkspaceServiceTest {
 
         assertEquals(0, provisionCalls)
     }
+
+    @Test
+    fun `skips provisioning inside transaction when workspace was created concurrently`() = runTest {
+        var reads = 0
+        var provisionCalls = 0
+        val concurrentRepo = object : WorkspaceReadRepository {
+            override suspend fun findWorkspacesByPrincipal(principalId: String): List<WorkspaceSummary> {
+                reads++
+                return if (reads == 1) {
+                    emptyList()
+                } else {
+                    listOf(WorkspaceSummary(workspaceId = "ws-concurrent", name = "Concurrent", role = "OWNER"))
+                }
+            }
+
+            override suspend fun findMembershipsByPrincipal(principalId: String): List<WorkspaceMembershipSummary> =
+                emptyList()
+        }
+        val service = EnsureDefaultWorkspaceService(
+            workspaceReadRepository = concurrentRepo,
+            workspaceProvisioningService = WorkspaceProvisioningService { _, _ ->
+                provisionCalls++
+                error("Should not provision after concurrent creation")
+            },
+            transactionRunner = directTxRunner,
+        )
+
+        service.ensureForPrincipal("principal-1", "Yuniel")
+
+        assertEquals(2, reads)
+        assertEquals(0, provisionCalls)
+    }
 }

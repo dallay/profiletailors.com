@@ -136,6 +136,7 @@ describe('SidebarHeaderSection', () => {
     await nextTick()
 
     expect(wrapper.emitted('create')).toHaveLength(1)
+    expect(wrapper.emitted('create')?.[0]?.[0]).toBe(trigger.element)
     expect(wrapper.find('#sidebar-workspace-menu').exists()).toBe(false)
   })
 
