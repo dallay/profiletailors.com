@@ -5,7 +5,6 @@ import com.profiletailors.common.domain.context.PrincipalType
 import com.profiletailors.common.domain.persistence.AtomicTransactionRunner
 import com.profiletailors.smp.identity.domain.EmailStatus
 import com.profiletailors.smp.identity.domain.PrincipalIdentityFacts
-import com.profiletailors.smp.tenancy.application.WorkspaceProvisioningService
 import java.util.UUID
 
 @Service
@@ -14,7 +13,6 @@ class AdminOperatorJitProvisioningService(
     private val principalIdentityLookup: PrincipalIdentityLookup,
     private val identityRegistrationGateway: IdentityRegistrationGateway,
     private val transactionRunner: AtomicTransactionRunner,
-    private val workspaceProvisioningService: WorkspaceProvisioningService? = null,
 ) {
     suspend fun provisionIfEligible(
         identity: ValidatedExternalIdentity,
@@ -66,7 +64,6 @@ class AdminOperatorJitProvisioningService(
                 emailStatus = EmailStatus.VERIFIED,
             )
             externalIdentityLinkGateway.create(identity.issuer, identity.subject, principalId)
-            workspaceProvisioningService?.provisionDefaultWorkspace(principalId, username)
 
             ProvisionResult.Provisioned(
                 PrincipalIdentityFacts(

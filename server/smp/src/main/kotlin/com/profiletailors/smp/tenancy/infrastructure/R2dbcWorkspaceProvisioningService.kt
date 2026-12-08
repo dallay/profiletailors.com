@@ -27,7 +27,7 @@ class R2dbcWorkspaceProvisioningService(private val databaseClient: DatabaseClie
         return WorkspaceProvisioningService.ProvisionedWorkspace(
             workspaceId = created.workspaceId,
             name = created.name,
-            membershipStatus = WorkspaceMembershipStatus.ACTIVE,
+            membershipStatus = created.membershipStatus,
         )
     }
 
@@ -50,6 +50,7 @@ class R2dbcWorkspaceProvisioningService(private val databaseClient: DatabaseClie
         return CreatedWorkspace(
             workspaceId = workspaceId.toString(),
             name = workspaceName,
+            membershipStatus = WorkspaceMembershipStatus.ACTIVE,
         )
     }
 

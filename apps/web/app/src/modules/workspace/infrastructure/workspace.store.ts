@@ -24,6 +24,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const workspaceName = ref<string | null>(readStoredWorkspaceName())
   const workspaces = ref<WorkspaceSummary[]>([])
   const isLoadingWorkspaces = ref(false)
+  let loadGeneration = 0
 
   const activeWorkspaceId = computed(() => selectedWorkspaceId.value)
 
@@ -69,9 +70,11 @@ export const useWorkspaceStore = defineStore('workspace', () => {
    * Auto-selects the first workspace if none is currently selected.
    */
   async function loadWorkspaces(token?: string | null) {
+    const generation = ++loadGeneration
     isLoadingWorkspaces.value = true
     try {
       const list = await fetchWorkspaces(token)
+      if (generation !== loadGeneration) return
       workspaces.value = list
 
       // Auto-select if nothing selected yet, or if the selected one is no longer in the list
@@ -95,13 +98,20 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     } catch (error) {
       console.error('Failed to load workspaces:', error)
     } finally {
-      isLoadingWorkspaces.value = false
+      if (generation === loadGeneration) {
+        isLoadingWorkspaces.value = false
+      }
     }
   }
 
   async function createWorkspace(name: string, token?: string | null): Promise<WorkspaceSummary> {
     const created = await apiCreateWorkspace(name, token)
-    workspaces.value = [...workspaces.value, created]
+    loadGeneration++
+    isLoadingWorkspaces.value = false
+    workspaces.value = [
+      ...workspaces.value.filter((ws) => ws.workspaceId !== created.workspaceId),
+      created,
+    ]
     setActiveWorkspaceId(created.workspaceId)
     return created
   }

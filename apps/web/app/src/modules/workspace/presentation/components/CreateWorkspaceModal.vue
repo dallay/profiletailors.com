@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from '@lucide/vue'
 import {
@@ -30,10 +30,13 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const MAX_WORKSPACE_NAME_LENGTH = 255
+const ERROR_ID = 'create-workspace-error'
 
+const inputRef = ref<HTMLInputElement | null>(null)
 const nameInput = ref('')
-const nameInputElement = ref<HTMLInputElement | null>(null)
 const validationError = ref<string | null>(null)
+
+const displayedError = computed(() => validationError.value ?? props.errorMessage)
 
 watch(
   () => props.open,
@@ -53,7 +56,7 @@ function closeModal() {
 async function showNameValidationError(message: string) {
   validationError.value = message
   await nextTick()
-  nameInputElement.value?.focus()
+  inputRef.value?.focus()
 }
 
 async function submit() {
@@ -76,7 +79,7 @@ async function submit() {
     <DialogContent
       class="sm:max-w-md"
       :show-close-button="false"
-      @close-auto-focus="emit('close-auto-focus', $event)"
+      @close-auto-focus="(event: Event) => emit('close-auto-focus', event)"
     >
       <div class="flex items-start justify-between gap-4">
         <div>
@@ -108,22 +111,22 @@ async function submit() {
           </label>
           <input
             id="create-workspace-name"
-            ref="nameInputElement"
+            ref="inputRef"
             v-model="nameInput"
-            :aria-invalid="Boolean(validationError)"
-            :aria-describedby="validationError ? 'create-workspace-error' : undefined"
-            @input="validationError = null"
             type="text"
             :maxlength="MAX_WORKSPACE_NAME_LENGTH"
             :placeholder="t('workspace.namePlaceholder')"
             :disabled="isCreating"
+            :aria-invalid="displayedError ? 'true' : undefined"
+            :aria-describedby="displayedError ? ERROR_ID : undefined"
             data-testid="create-workspace-name-input"
+            @input="validationError = null"
             class="w-full rounded-xl border border-border-visible bg-bg-primary px-3 py-2 text-sm text-text-display placeholder:text-text-secondary/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-display"
           >
         </div>
 
-        <p v-if="validationError || errorMessage" id="create-workspace-error" role="alert" class="text-sm text-error">
-          {{ validationError ?? errorMessage }}
+        <p v-if="displayedError" :id="ERROR_ID" role="alert" class="text-sm text-error">
+          {{ displayedError }}
         </p>
 
         <div class="flex justify-end gap-2 border-t border-border-subtle pt-4">

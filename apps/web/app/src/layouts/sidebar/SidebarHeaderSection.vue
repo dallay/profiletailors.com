@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { ChevronsUpDown, Plus } from '@lucide/vue'
 import WorkspaceAvatar from '@shared/components/WorkspaceAvatar.vue'
@@ -20,6 +21,7 @@ const emit = defineEmits<{
 const containerRef = ref<HTMLElement | null>(null)
 const triggerRef = ref<HTMLElement | null>(null)
 const route = useRoute()
+const { t } = useI18n()
 
 const { open, toggle, close } = usePopoverDismissal({
   container: containerRef,
@@ -103,7 +105,7 @@ const isEmpty = computed(() => props.options.length === 0 && !props.isLoading)
         @click="requestCreateWorkspace"
       >
         <Plus class="size-4 shrink-0" />
-        <span>Add workspace</span>
+        <span>{{ t('workspace.addWorkspace') }}</span>
       </button>
     </div>
 

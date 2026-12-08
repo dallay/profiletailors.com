@@ -88,6 +88,7 @@ class R2dbcWorkspaceProvisioningServiceTest {
         assertEquals(4, statements.size)
         assertEquals("Acme Social", result.name)
         assertEquals("Acme Social", statements[0]["name"])
+        assertEquals(WorkspaceMembershipStatus.ACTIVE, result.membershipStatus)
         assertEquals("ACTIVE", statements[2]["status"])
         assertEquals(UUID.fromString(principalId), statements[1]["ownerPrincipalId"])
         assertEquals("SERVICE_ACCOUNT", statements[1]["ownerPrincipalType"])
