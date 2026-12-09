@@ -2,6 +2,7 @@ databaseChangeLog:
   - changeSet:
       id: publishing-032-create-rss-feeds-and-plugs
       author: yacosta738
+      context: "@uuid-native-identifiers"
       changes:
         - createTable:
             tableName: publishing_rss_feeds

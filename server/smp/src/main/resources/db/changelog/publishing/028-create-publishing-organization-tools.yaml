@@ -2,6 +2,7 @@ databaseChangeLog:
   - changeSet:
       id: publishing-028-create-publishing-organization-tools
       author: yacosta738
+      context: "@uuid-native-identifiers"
       changes:
         - createTable:
             tableName: publishing_channel_sets

@@ -2,6 +2,7 @@ databaseChangeLog:
   - changeSet:
       id: publishing-026-create-channel-posting-slots
       author: yacosta738
+      context: "@uuid-native-identifiers"
       changes:
         - createTable:
             tableName: channel_posting_schedules

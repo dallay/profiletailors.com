@@ -2,6 +2,7 @@ databaseChangeLog:
   - changeSet:
       id: publishing-029-create-publication-review-and-previews
       author: yacosta738
+      context: "@uuid-native-identifiers"
       changes:
         - createTable:
             tableName: publication_review_comments

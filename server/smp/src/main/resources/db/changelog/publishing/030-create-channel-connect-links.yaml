@@ -2,6 +2,7 @@ databaseChangeLog:
   - changeSet:
       id: publishing-030-create-channel-connect-links
       author: yacosta738
+      context: "@uuid-native-identifiers"
       changes:
         - createTable:
             tableName: channel_connect_links

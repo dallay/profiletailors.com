@@ -2,6 +2,7 @@ databaseChangeLog:
   - changeSet:
       id: analytics-001-create-metric-snapshots
       author: yacosta738
+      context: "@uuid-native-identifiers"
       changes:
         - createTable:
             tableName: publication_metric_snapshots

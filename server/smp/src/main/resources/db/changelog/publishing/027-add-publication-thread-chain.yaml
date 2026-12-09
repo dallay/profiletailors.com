@@ -2,6 +2,7 @@ databaseChangeLog:
   - changeSet:
       id: publishing-027-add-publication-thread-chain
       author: yacosta738
+      context: "@uuid-native-identifiers"
       changes:
         - addColumn:
             tableName: publications

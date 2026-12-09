@@ -2,6 +2,7 @@ databaseChangeLog:
   - changeSet:
       id: publishing-031-create-webhooks-and-workspace-api-keys
       author: yacosta738
+      context: "@uuid-native-identifiers"
       changes:
         - createTable:
             tableName: publishing_webhooks

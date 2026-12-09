@@ -129,6 +129,23 @@ class LiquibaseBaselineChangelogTest {
         changelog shouldContain "operator_principal_id IS NULL"
     }
 
+    @Test
+    fun `post-uuid publishing and analytics changelogs opt into uuid-native-identifiers context`() {
+        val changelogs = listOf(
+            "db/changelog/publishing/026-create-channel-posting-slots.yaml",
+            "db/changelog/publishing/027-add-publication-thread-chain.yaml",
+            "db/changelog/publishing/028-create-publishing-organization-tools.yaml",
+            "db/changelog/analytics/001-create-analytics-metric-snapshots.yaml",
+            "db/changelog/publishing/029-create-publication-review-and-previews.yaml",
+            "db/changelog/publishing/030-create-channel-connect-links.yaml",
+            "db/changelog/publishing/031-create-webhooks-and-workspace-api-keys.yaml",
+            "db/changelog/publishing/032-create-rss-feeds-and-plugs.yaml",
+        )
+        changelogs.forEach { path ->
+            resourceText(path) shouldContain "context: \"@uuid-native-identifiers\""
+        }
+    }
+
     private fun assertHasTable(path: String, tableName: String) {
         resourceText(path) shouldContain "tableName: $tableName"
     }
