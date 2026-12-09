@@ -1,0 +1,126 @@
+databaseChangeLog:
+  - changeSet:
+      id: publishing-029-create-publication-review-and-previews
+      author: yacosta738
+      context: "@uuid-native-identifiers"
+      changes:
+        - createTable:
+            tableName: publication_review_comments
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_publication_review_comments
+                    nullable: false
+              - column:
+                  name: workspace_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: publication_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_pub_review_comments_publication
+                    referencedTableName: publications
+                    referencedColumnNames: id
+                    deleteCascade: true
+              - column:
+                  name: author_principal_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: body_text
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: resolved
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: resolved_at
+                  type: timestamp with time zone
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: publication_review_comments
+            indexName: idx_pub_review_comments_pub
+            columns:
+              - column:
+                  name: workspace_id
+              - column:
+                  name: publication_id
+        - createTable:
+            tableName: publication_preview_links
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_publication_preview_links
+                    nullable: false
+              - column:
+                  name: workspace_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: publication_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_pub_preview_links_publication
+                    referencedTableName: publications
+                    referencedColumnNames: id
+                    deleteCascade: true
+              - column:
+                  name: token_hash
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uq_publication_preview_links_token_hash
+              - column:
+                  name: expires_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+              - column:
+                  name: revoked_at
+                  type: timestamp with time zone
+              - column:
+                  name: created_by
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: publication_preview_links
+            indexName: idx_pub_preview_links_pub
+            columns:
+              - column:
+                  name: workspace_id
+              - column:
+                  name: publication_id
+      rollback:
+        - dropTable:
+            tableName: publication_preview_links
+        - dropTable:
+            tableName: publication_review_comments

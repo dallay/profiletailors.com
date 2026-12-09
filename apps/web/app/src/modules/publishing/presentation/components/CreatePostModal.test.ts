@@ -255,6 +255,8 @@ vi.mock('@lucide/vue', () => {
     CalendarIcon: stub,
     Check: stub,
     ChevronDown: stub,
+    Plus: stub,
+    Trash2: stub,
     FileImage: stub,
     Hash: stub,
     Paperclip: stub,

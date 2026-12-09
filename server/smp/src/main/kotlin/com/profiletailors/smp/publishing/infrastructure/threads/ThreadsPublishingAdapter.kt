@@ -77,6 +77,9 @@ class ThreadsPublishingAdapter(
         val body = mutableListOf("access_token" to accessToken)
         if (!isCarouselItem) {
             body += "text" to command.publication.bodyText.orEmpty()
+            command.replyToExternalPublicationId?.takeIf(String::isNotBlank)?.let { replyToId ->
+                body += "reply_to_id" to replyToId
+            }
         }
         if (isCarouselItem) {
             body += "is_carousel_item" to "true"

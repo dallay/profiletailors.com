@@ -32,6 +32,7 @@ data class ProviderPublishCommand(
     val publication: PublicationDraft,
     val assets: List<PublicationAsset>,
     val operationKey: String? = null,
+    val replyToExternalPublicationId: String? = null,
 )
 
 data class ProviderPublishResult(

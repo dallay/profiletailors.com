@@ -38,13 +38,14 @@ internal class R2dbcAnalyticsRepository(private val databaseClient: DatabaseClie
             0.0
         }
         val dailyMetrics = aggregateDailyMetrics(posts, range)
+        val newFollowers = fetchNewFollowers(workspaceId, range)
         return AnalyticsOverview(
             period = range,
             totalImpressions = totalImpressions,
             totalEngagements = totalEngagements,
             engagementRate = engagementRate.roundTo2(),
             totalClicks = totalClicks,
-            newFollowers = 0L,
+            newFollowers = newFollowers,
             clickThroughRate = ctr.roundTo2(),
             dailyMetrics = dailyMetrics,
         )
@@ -65,13 +66,14 @@ internal class R2dbcAnalyticsRepository(private val databaseClient: DatabaseClie
     override suspend fun getBestTimes(workspaceId: String): BestTimesRecommendation {
         val slots = databaseClient.sql(
             """
-            SELECT EXTRACT(DOW FROM published_at AT TIME ZONE 'UTC') AS day_of_week,
-                   EXTRACT(HOUR FROM published_at AT TIME ZONE 'UTC') AS hour,
-                   COUNT(*) AS post_count
-            FROM publications
-            WHERE workspace_id = :workspaceId
-              AND status = 'PUBLISHED'
-              AND published_at IS NOT NULL
+            SELECT EXTRACT(DOW FROM p.published_at AT TIME ZONE 'UTC') AS day_of_week,
+                   EXTRACT(HOUR FROM p.published_at AT TIME ZONE 'UTC') AS hour,
+                   COUNT(*) + COALESCE(SUM(s.engagements), 0) AS post_count
+            FROM publications p
+            LEFT JOIN publication_metric_snapshots s ON s.publication_id = p.id
+            WHERE p.workspace_id = :workspaceId
+              AND p.status = 'PUBLISHED'
+              AND p.published_at IS NOT NULL
             GROUP BY day_of_week, hour
             ORDER BY post_count DESC
             LIMIT 10
@@ -95,16 +97,41 @@ internal class R2dbcAnalyticsRepository(private val databaseClient: DatabaseClie
     override suspend fun exportPostAnalytics(workspaceId: String, range: DateRange): List<PostAnalyticsSummary> =
         fetchPublishedPosts(workspaceId, range)
 
+    private suspend fun fetchNewFollowers(workspaceId: String, range: DateRange): Long = databaseClient.sql(
+        """
+        SELECT COALESCE(SUM(followers_delta), 0) AS total_delta
+        FROM channel_metric_snapshots
+        WHERE workspace_id = :workspaceId
+          AND snapshot_date >= :startDate
+          AND snapshot_date <= :endDate
+        """.trimIndent(),
+    )
+        .bind("workspaceId", UUID.fromString(workspaceId))
+        .bind("startDate", range.startDate)
+        .bind("endDate", range.endDate)
+        .fetch()
+        .one()
+        .map { row -> (row["total_delta"] as? Number)?.toLong() ?: 0L }
+        .defaultIfEmpty(0L)
+        .awaitSingle()
+
     private suspend fun fetchPublishedPosts(workspaceId: String, range: DateRange): List<PostAnalyticsSummary> =
         databaseClient.sql(
             """
-            SELECT id, title, body_text, provider, published_at
-            FROM publications
-            WHERE workspace_id = :workspaceId
-              AND status = 'PUBLISHED'
-              AND published_at >= :startDate
-              AND published_at < :endDate
-            ORDER BY published_at DESC
+            SELECT p.id, p.title, p.body_text, p.provider, p.published_at,
+                   COALESCE(s.impressions, 0) AS impressions,
+                   COALESCE(s.clicks, 0) AS clicks,
+                   COALESCE(s.engagements, 0) AS engagements,
+                   COALESCE(s.reactions, 0) AS reactions,
+                   COALESCE(s.comments, 0) AS comments,
+                   COALESCE(s.shares, 0) AS shares
+            FROM publications p
+            LEFT JOIN publication_metric_snapshots s ON s.publication_id = p.id
+            WHERE p.workspace_id = :workspaceId
+              AND p.status = 'PUBLISHED'
+              AND p.published_at >= :startDate
+              AND p.published_at < :endDate
+            ORDER BY p.published_at DESC
             """.trimIndent(),
         )
             .bind("workspaceId", UUID.fromString(workspaceId))
@@ -122,21 +149,30 @@ internal class R2dbcAnalyticsRepository(private val databaseClient: DatabaseClie
             is OffsetDateTime -> publishedAt.toInstant().toString()
             else -> publishedAt?.toString() ?: ""
         }
+        val impressions = (this["impressions"] as? Number)?.toLong() ?: 0L
+        val clicks = (this["clicks"] as? Number)?.toLong() ?: 0L
+        val engagements = (this["engagements"] as? Number)?.toLong() ?: 0L
+        val reactions = (this["reactions"] as? Number)?.toLong() ?: 0L
+        val comments = (this["comments"] as? Number)?.toLong() ?: 0L
+        val shares = (this["shares"] as? Number)?.toLong() ?: 0L
+        val engagementRate = if (impressions > 0L) {
+            (engagements.toDouble() / impressions * PERCENTAGE_SCALE).roundTo2()
+        } else {
+            0.0
+        }
         return PostAnalyticsSummary(
             postId = this["id"]?.toString() ?: "",
             title = this["title"]?.toString(),
             bodyText = this["body_text"]?.toString(),
             provider = this["provider"]?.toString() ?: "",
             publishedAt = publishedAtStr,
-            // Impression/engagement data not yet tracked per-post in this schema;
-            // placeholder zeros until provider sync is implemented.
-            impressions = 0L,
-            clicks = 0L,
-            engagements = 0L,
-            reactions = 0L,
-            comments = 0L,
-            shares = 0L,
-            engagementRate = 0.0,
+            impressions = impressions,
+            clicks = clicks,
+            engagements = engagements,
+            reactions = reactions,
+            comments = comments,
+            shares = shares,
+            engagementRate = engagementRate,
         )
     }
 

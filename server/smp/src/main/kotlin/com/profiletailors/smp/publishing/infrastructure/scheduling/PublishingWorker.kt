@@ -30,6 +30,8 @@ import com.profiletailors.smp.publishing.domain.PublicationJobClaim
 import com.profiletailors.smp.publishing.domain.PublicationJobRepository
 import com.profiletailors.smp.publishing.domain.PublicationLifecyclePolicy
 import com.profiletailors.smp.publishing.domain.PublicationRepository
+import com.profiletailors.smp.publishing.domain.PublicationStatus
+import com.profiletailors.smp.publishing.domain.PublicationThreadPolicy
 import com.profiletailors.smp.publishing.domain.PublicationValidationException
 import com.profiletailors.smp.publishing.domain.ReconnectRequiredException
 import com.profiletailors.smp.publishing.domain.SocialAccountRepository
@@ -463,6 +465,43 @@ class PublishingJobExecutor(
         )
     }
 
+    private data class ParentResolution(val externalPublicationId: String? = null, val deferred: Boolean = false)
+
+    private suspend fun resolveParentExternalId(
+        claim: PublicationJobClaim,
+        publication: com.profiletailors.smp.publishing.domain.PublicationDraft,
+        now: Instant,
+    ): ParentResolution {
+        val parentId = publication.parentPublicationId ?: return ParentResolution()
+        val parent = publicationRepository.findByWorkspaceAndId(publication.workspaceId, parentId)
+            ?: throw PublicationValidationException("Parent publication '$parentId' not found.")
+        return when (parent.status) {
+            PublicationStatus.PUBLISHED -> {
+                val externalId = parent.externalPublicationId
+                    ?: throw PublicationValidationException(
+                        "Parent publication '$parentId' has no external publication id.",
+                    )
+                ParentResolution(externalPublicationId = externalId)
+            }
+
+            PublicationStatus.FAILED, PublicationStatus.CANCELLED -> {
+                throw PublicationValidationException(
+                    "Parent publication '$parentId' ended in ${parent.status} status.",
+                )
+            }
+
+            else -> {
+                publicationJobRepository.rescheduleRetry(
+                    jobId = claim.jobId,
+                    claimVersion = claim.claimVersion,
+                    nextAttemptAt = now.plus(PublicationThreadPolicy.PARENT_PENDING_RECHECK_DELAY),
+                    attemptNumber = claim.attemptNumber,
+                )
+                ParentResolution(deferred = true)
+            }
+        }
+    }
+
     private fun validateCapabilities(
         publication: com.profiletailors.smp.publishing.domain.PublicationDraft,
         socialAccount: com.profiletailors.smp.publishing.domain.SocialAccount,
@@ -487,6 +526,10 @@ class PublishingJobExecutor(
         now: Instant,
     ) {
         validateCapabilities(publication, socialAccount, assets)
+        val parentResolution = resolveParentExternalId(claim, publication, now)
+        if (parentResolution.deferred) {
+            return
+        }
         val operationKey = claim.operationKey
         val existingAttempt = deliveryAttemptRepository.findByOperationKey(operationKey)
         if (existingAttempt != null) {
@@ -509,6 +552,7 @@ class PublishingJobExecutor(
                 publication = publication,
                 assets = assets,
                 operationKey = operationKey,
+                replyToExternalPublicationId = parentResolution.externalPublicationId,
             ),
         )
         val providerException = providerOutcome.exceptionOrNull()

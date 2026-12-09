@@ -4,13 +4,18 @@ import com.profiletailors.common.domain.Service
 import com.profiletailors.common.domain.bus.command.CommandWithResultHandler
 import com.profiletailors.common.domain.bus.query.QueryHandler
 import com.profiletailors.common.domain.context.ResourceContextProvider
+import com.profiletailors.smp.analytics.domain.AnalyticsMetricsSnapshotRepository
 import com.profiletailors.smp.analytics.domain.AnalyticsOverview
 import com.profiletailors.smp.analytics.domain.AnalyticsRepository
+import com.profiletailors.smp.analytics.domain.AnalyticsSyncSummary
 import com.profiletailors.smp.analytics.domain.BestTimesRecommendation
 import com.profiletailors.smp.analytics.domain.DateRange
 import com.profiletailors.smp.analytics.domain.PostAnalyticsList
+import com.profiletailors.smp.analytics.domain.ProviderMetricsAdapter
+import com.profiletailors.smp.analytics.domain.PublicationMetricSnapshot
 import com.profiletailors.smp.authorization.application.WorkspaceMembershipGate
 import com.profiletailors.smp.tenancy.application.requireWorkspaceContext
+import java.time.Clock
 
 @Service
 internal class GetAnalyticsOverviewHandler(
@@ -79,5 +84,48 @@ internal class ExportAnalyticsHandler(
             }
         }
         return ExportAnalyticsResult(csvContent = csv)
+    }
+}
+
+@Service
+internal class SyncAnalyticsHandler(
+    private val resourceContextProvider: ResourceContextProvider,
+    private val membershipGate: WorkspaceMembershipGate,
+    private val snapshotRepository: AnalyticsMetricsSnapshotRepository,
+    private val providerAdapters: List<ProviderMetricsAdapter>,
+    private val clock: Clock,
+) : CommandWithResultHandler<SyncAnalyticsCommand, AnalyticsSyncSummary> {
+    override suspend fun handle(command: SyncAnalyticsCommand): AnalyticsSyncSummary {
+        val workspaceId = requireNotNull(resourceContextProvider.requireWorkspaceContext().workspaceId)
+        membershipGate.requireActiveMember(workspaceId)
+        val targets = snapshotRepository.findPublishedTargets(workspaceId)
+        val now = clock.instant()
+        var syncedPosts = 0
+        var skippedPosts = 0
+
+        for (target in targets) {
+            val adapter = providerAdapters.firstOrNull { it.supports(target.provider) }
+            val metrics = adapter?.fetchPostMetrics(target)
+            if (metrics == null) {
+                skippedPosts += 1
+            } else {
+                snapshotRepository.upsertPublicationSnapshot(
+                    PublicationMetricSnapshot(
+                        publicationId = target.publicationId,
+                        workspaceId = target.workspaceId,
+                        provider = target.provider,
+                        metrics = metrics,
+                        syncedAt = now,
+                    ),
+                )
+                syncedPosts += 1
+            }
+        }
+
+        return AnalyticsSyncSummary(
+            syncedPosts = syncedPosts,
+            skippedPosts = skippedPosts,
+            syncedAt = now,
+        )
     }
 }

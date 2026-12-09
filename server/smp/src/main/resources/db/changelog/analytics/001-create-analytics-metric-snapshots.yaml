@@ -1,0 +1,143 @@
+databaseChangeLog:
+  - changeSet:
+      id: analytics-001-create-metric-snapshots
+      author: yacosta738
+      context: "@uuid-native-identifiers"
+      changes:
+        - createTable:
+            tableName: publication_metric_snapshots
+            columns:
+              - column:
+                  name: publication_id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_publication_metric_snapshots
+                    nullable: false
+                    foreignKeyName: fk_publication_metric_snapshots_publication
+                    referencedTableName: publications
+                    referencedColumnNames: id
+                    deleteCascade: true
+              - column:
+                  name: workspace_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: provider
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: impressions
+                  type: bigint
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: clicks
+                  type: bigint
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: reactions
+                  type: bigint
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: comments
+                  type: bigint
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: shares
+                  type: bigint
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: engagements
+                  type: bigint
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: synced_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: publication_metric_snapshots
+            indexName: idx_pub_metric_snapshots_workspace
+            columns:
+              - column:
+                  name: workspace_id
+        - createTable:
+            tableName: channel_metric_snapshots
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_channel_metric_snapshots
+                    nullable: false
+              - column:
+                  name: workspace_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: social_account_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: provider
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: snapshot_date
+                  type: date
+                  constraints:
+                    nullable: false
+              - column:
+                  name: followers_count
+                  type: bigint
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: followers_delta
+                  type: bigint
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: synced_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: channel_metric_snapshots
+            columnNames: social_account_id, snapshot_date
+            constraintName: uq_channel_metric_snapshots_account_date
+        - createIndex:
+            tableName: channel_metric_snapshots
+            indexName: idx_channel_metric_snapshots_workspace_date
+            columns:
+              - column:
+                  name: workspace_id
+              - column:
+                  name: snapshot_date
+      rollback:
+        - dropTable:
+            tableName: channel_metric_snapshots
+        - dropTable:
+            tableName: publication_metric_snapshots

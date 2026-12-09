@@ -1,16 +1,39 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { usePublishingStore, type Channel } from '@modules/publishing/infrastructure/publishing.store'
+import ChannelPostingSlotsPanel from '@modules/publishing/presentation/components/ChannelPostingSlotsPanel.vue'
+import WorkspaceOrganizationPanel from '@modules/publishing/presentation/components/WorkspaceOrganizationPanel.vue'
+import WorkspaceDeveloperPanel from '@modules/publishing/presentation/components/WorkspaceDeveloperPanel.vue'
+import WorkspaceAutomationPanel from '@modules/publishing/presentation/components/WorkspaceAutomationPanel.vue'
+import { createChannelConnectLink } from '@modules/publishing/services/channel-connect-links-api'
 import {
   getProviderPresentation,
   PROVIDER_ACTIONS,
   type ProviderCatalogItem,
 } from '@shared/lib/provider-presentation'
-import { Radio } from '@lucide/vue'
+import { Clock, Radio } from '@lucide/vue'
 
 const { t } = useI18n()
 const publishingStore = usePublishingStore()
+const expandedChannelId = ref<string | null>(null)
+const sharedConnectUrls = ref<Record<string, string>>({})
+
+function toggleChannelSchedule(channelId: string) {
+  expandedChannelId.value = expandedChannelId.value === channelId ? null : channelId
+}
+
+async function handleShareConnectLink(provider: string) {
+  try {
+    const created = await createChannelConnectLink(provider)
+    sharedConnectUrls.value = {
+      ...sharedConnectUrls.value,
+      [provider]: `${window.location.origin}/integrations/connect/${created.token}`,
+    }
+  } catch (err) {
+    console.error('Failed to create connect link', err)
+  }
+}
 
 const channels = computed<Channel[]>(() => publishingStore.channels as Channel[])
 const providerCatalog = computed<ProviderCatalogItem[]>(() => publishingStore.providerCatalog)
@@ -59,33 +82,53 @@ async function handleConnectProvider(provider: ProviderCatalogItem) {
         <div
           v-for="(channel, idx) in channels"
           :key="channel.id"
-          :class="['flex items-center justify-between gap-4', idx > 0 ? 'pt-4' : '']"
+          :class="['space-y-2', idx > 0 ? 'pt-4' : '']"
         >
-          <div class="flex items-center gap-3 min-w-0">
-            <div class="w-10 h-10 rounded-full bg-bg-subtle border border-border-subtle flex items-center justify-center shrink-0 overflow-hidden">
-              <img
-                v-if="channel.avatar"
-                :src="channel.avatar"
-                :alt="channel.name"
-                class="w-full h-full object-cover"
-              />
-              <Radio v-else class="w-5 h-5 text-text-muted" />
+          <div class="flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-full bg-bg-subtle border border-border-subtle flex items-center justify-center shrink-0 overflow-hidden">
+                <img
+                  v-if="channel.avatar"
+                  :src="channel.avatar"
+                  :alt="channel.name"
+                  class="w-full h-full object-cover"
+                />
+                <Radio v-else class="w-5 h-5 text-text-muted" />
+              </div>
+
+              <div class="min-w-0">
+                <p class="text-sm font-semibold text-text-display truncate">
+                  {{ channel.name }}
+                </p>
+                <p class="text-xs text-text-secondary capitalize truncate">
+                  {{ channel.provider }} • Personal profile
+                </p>
+              </div>
             </div>
 
-            <div class="min-w-0">
-              <p class="text-sm font-semibold text-text-display truncate">
-                {{ channel.name }}
-              </p>
-              <p class="text-xs text-text-secondary capitalize truncate">
-                {{ channel.provider }} • Personal profile
-              </p>
+            <div class="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                :data-testid="`channel-schedule-toggle-${channel.id}`"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border-subtle bg-bg-subtle text-xs font-medium text-text-display hover:border-text-display transition-colors cursor-pointer"
+                @click="toggleChannelSchedule(channel.id)"
+              >
+                <Clock class="w-3.5 h-3.5" />
+                <span>Queue schedule</span>
+              </button>
+
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                <span>{{ t('settings.workspaceChannels.activeStatus') }}</span>
+              </span>
             </div>
           </div>
 
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-            <span>{{ t('settings.workspaceChannels.activeStatus') }}</span>
-          </span>
+          <ChannelPostingSlotsPanel
+            v-if="expandedChannelId === channel.id"
+            :channel-id="channel.id"
+            :channel-name="channel.name"
+          />
         </div>
       </div>
     </div>
@@ -121,16 +164,37 @@ async function handleConnectProvider(provider: ProviderCatalogItem) {
             </div>
           </div>
 
-          <button
-            type="button"
-            :disabled="provider.state !== 'AVAILABLE'"
-            class="px-4 py-2 rounded-lg bg-primary-600 text-white text-xs font-medium hover:bg-primary-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
-            @click="handleConnectProvider(provider)"
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              :disabled="provider.state !== 'AVAILABLE'"
+              class="px-4 py-2 rounded-lg bg-primary-600 text-white text-xs font-medium hover:bg-primary-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
+              @click="handleConnectProvider(provider)"
+            >
+              {{ t('settings.workspaceChannels.connectBtn') }}
+            </button>
+            <button
+              type="button"
+              :disabled="provider.state !== 'AVAILABLE'"
+              :data-testid="`share-connect-link-${provider.provider}`"
+              class="px-3 py-2 rounded-lg border border-border-subtle bg-bg-subtle text-text-display text-xs font-medium hover:border-text-display disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              @click="handleShareConnectLink(provider.provider)"
+            >
+              Share link
+            </button>
+          </div>
+          <p
+            v-if="sharedConnectUrls[provider.provider]"
+            class="w-full text-[11px] font-mono text-primary-400 break-all mt-2"
           >
-            {{ t('settings.workspaceChannels.connectBtn') }}
-          </button>
+            {{ sharedConnectUrls[provider.provider] }}
+          </p>
         </div>
       </div>
     </div>
+
+    <WorkspaceOrganizationPanel :channels="channels" />
+    <WorkspaceDeveloperPanel />
+    <WorkspaceAutomationPanel :channels="channels" />
   </div>
 </template>

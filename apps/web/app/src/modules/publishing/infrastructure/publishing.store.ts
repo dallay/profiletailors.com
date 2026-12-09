@@ -1356,6 +1356,7 @@ export const usePublishingStore = defineStore('publishing', () => {
     nextSlotAfter?: string
     priority: boolean
     assetIds?: string[]
+    followUps?: Array<{ bodyText: string; delayMinutes: number; assetIds?: string[] }>
     targets: Array<{ socialAccountId: string; provider: SocialProvider; content: string }>
   }): Promise<PublicationBatchResult> {
     if (!auth.isAuthenticated) {
@@ -1388,6 +1389,7 @@ export const usePublishingStore = defineStore('publishing', () => {
           scheduledFor: input.scheduledAt,
           nextSlotAfter: input.nextSlotAfter,
           priority: input.priority,
+          ...(input.followUps && input.followUps.length > 0 ? { followUps: input.followUps } : {}),
         }),
         workspaceScoped: true,
       })
@@ -1439,6 +1441,7 @@ export const usePublishingStore = defineStore('publishing', () => {
     thumbnail?: string
     assetIds?: string[]
     socialAccountId?: string
+    followUps?: Array<{ bodyText: string; delayMinutes: number; assetIds?: string[] }>
   }): Promise<Publication> {
     const publicationId = crypto.randomUUID()
 
@@ -1504,6 +1507,7 @@ export const usePublishingStore = defineStore('publishing', () => {
         ...(effectiveMode === 'SCHEDULED_AT' ? { scheduledFor: post.scheduledAt } : {}),
         ...(effectiveMode === 'NEXT_SLOT' ? { nextSlotAfter: post.nextSlotAfter } : {}),
         priority: post.priority,
+        ...(post.followUps && post.followUps.length > 0 ? { followUps: post.followUps } : {}),
       }),
       workspaceScoped: true,
     })

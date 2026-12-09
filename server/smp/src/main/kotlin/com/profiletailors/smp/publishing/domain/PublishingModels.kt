@@ -174,6 +174,9 @@ data class PublicationDraft(
     val createdAt: Instant? = null,
     val updatedAt: Instant? = null,
     val groupId: String? = null,
+    val parentPublicationId: String? = null,
+    val delayMinutes: Int? = null,
+    val threadPosition: Int? = null,
 ) {
     fun queueableStatus(): PublicationStatus = when (scheduleMode) {
         ScheduleMode.NOW -> PublicationStatus.QUEUED
