@@ -4,8 +4,8 @@ import { experimental_AstroContainer as AstroContainer } from 'astro/container'
 import { describe, expect, it, vi } from 'vitest'
 import { useTranslations } from '../i18n/utils'
 import ChangelogIndexPage from '../pages/_ChangelogIndexPage.astro'
-import * as englishRss from '../pages/changelog/rss.xml'
-import * as spanishRss from '../pages/es/changelog/rss.xml'
+import { GET as getEnglishRss } from '../pages/changelog/rss.xml'
+import { GET as getSpanishRss } from '../pages/es/changelog/rss.xml'
 import Nav from './Nav.astro'
 
 vi.mock('astro:content', () => ({
@@ -64,12 +64,13 @@ describe('changelog index', () => {
   })
 
   it.each([
-    { locale: 'en', endpoint: englishRss, path: '/changelog/rss.xml', title: 'Product Changelog — Profile Tailors' },
-    { locale: 'es', endpoint: spanishRss, path: '/es/changelog/rss.xml', title: 'Registro de cambios — Profile Tailors' },
+    { locale: 'en', endpoint: getEnglishRss, path: '/changelog/rss.xml', title: 'Product Changelog — Profile Tailors' },
+    { locale: 'es', endpoint: getSpanishRss, path: '/es/changelog/rss.xml', title: 'Registro de cambios — Profile Tailors' },
   ])('advertises the RSS channel title in $locale', async ({ locale, endpoint, path, title }) => {
     const container = await AstroContainer.create()
     const html = await container.renderToString(ChangelogIndexPage, { props: { locale } })
-    const rss = await container.renderToString(endpoint, { routeType: 'endpoint' })
+    const res = await endpoint({ site: new URL('https://profiletailors.com') } as never)
+    const rss = await res.text()
     const alternate = html.match(/<link\b[^>]*type="application\/rss\+xml"[^>]*>/)?.[0]
 
     expect(rss).toContain(`<title>${title}</title>`)

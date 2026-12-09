@@ -75,7 +75,7 @@ precision, and clear communication of publishing status.
 ## Brand Commitments
 
 - Name: "Profile Tailors"; domain `profiletailors.com` (domain is not the product name)
-- Tagline: "Schedule smarter. Post everywhere."
+- Tagline: "Plan LinkedIn with intent. Publish when it is ready."
 - Aesthetic: `apps/web/app` uses shadcn-vue preset `a2YOAc` (`reka-vega`, Inter, neutral OKLCH surfaces with crimson primary accent) as documented in `.agents/DESIGN.md`; marketing and admin visual alignment remains `Undecided`
 - Tone: honest, restrained, precise, not promotional; copy does not oversell
 
