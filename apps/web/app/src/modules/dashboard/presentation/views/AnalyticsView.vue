@@ -206,6 +206,17 @@ function closePostDetails(open: boolean): void {
         <Button
           variant="outline"
           size="sm"
+          data-testid="analytics-sync-btn"
+          :disabled="store.syncing"
+          class="font-mono text-[11px] gap-2"
+          @click="store.syncMetrics()"
+        >
+          {{ store.syncing ? 'Syncing...' : 'Sync metrics' }}
+        </Button>
+
+        <Button
+          variant="outline"
+          size="sm"
           :disabled="store.exporting"
           class="font-mono text-[11px] gap-2"
           @click="store.exportCsv()"
