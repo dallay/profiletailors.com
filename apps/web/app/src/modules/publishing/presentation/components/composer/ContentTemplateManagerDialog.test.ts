@@ -55,8 +55,32 @@ describe('ContentTemplateManagerDialog.vue', () => {
     const wrapper = mount(ContentTemplateManagerDialog, { props: { isOpen: true } })
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="content-template-error"]').text()).toContain('Load denied')
+    expect(wrapper.get('[data-testid="content-template-error"]').text()).toBe(
+      'composer.contentTemplates.errors.load',
+    )
     expect(wrapper.text()).not.toContain('composer.contentTemplates.empty')
+  })
+
+  it('keeps a created template when an earlier list response resolves afterwards', async () => {
+    let resolveList: (result: { templates: ContentTemplate[] }) => void = () => undefined
+    api.listContentTemplates.mockReturnValue(
+      new Promise((resolve) => {
+        resolveList = resolve
+      }),
+    )
+    const created = { ...template, id: 'template-2', name: 'New template' }
+    api.createContentTemplate.mockResolvedValue(created)
+    const wrapper = mount(ContentTemplateManagerDialog, { props: { isOpen: true } })
+
+    await wrapper.get('[data-testid="content-template-create"]').trigger('click')
+    await wrapper.get('[data-testid="content-template-name"]').setValue('New template')
+    await wrapper.get('[data-testid="content-template-body"]').setValue('New body')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    resolveList({ templates: [template] })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('New template')
   })
 
   it('creates a template and keeps it available in the list', async () => {
@@ -111,7 +135,62 @@ describe('ContentTemplateManagerDialog.vue', () => {
     expect(
       (wrapper.get('[data-testid="content-template-name"]').element as HTMLInputElement).value,
     ).toBe('New template')
-    expect(wrapper.get('[data-testid="content-template-error"]').text()).toContain('Save denied')
+    expect(wrapper.get('[data-testid="content-template-error"]').text()).toBe(
+      'composer.contentTemplates.errors.save',
+    )
+  })
+
+  it('localizes known content-template API errors', async () => {
+    api.updateContentTemplate.mockRejectedValue(
+      Object.assign(new Error('Content template not found: template-1'), {
+        title: 'Content template not found',
+        status: 404,
+      }),
+    )
+    const wrapper = mount(ContentTemplateManagerDialog, { props: { isOpen: true } })
+    await flushPromises()
+    await wrapper.get('[data-testid="content-template-edit-template-1"]').trigger('click')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="content-template-error"]').text()).toBe(
+      'composer.contentTemplates.errors.notFound',
+    )
+  })
+
+  it('reports whitespace-only required fields, focuses the first invalid field, and preserves the draft', async () => {
+    const wrapper = mount(ContentTemplateManagerDialog, {
+      attachTo: document.body,
+      props: { isOpen: true },
+    })
+    await flushPromises()
+    await wrapper.get('[data-testid="content-template-create"]').trigger('click')
+    await wrapper.get('[data-testid="content-template-name"]').setValue('   ')
+    await wrapper.get('[data-testid="content-template-body"]').setValue('  \n ')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    const nameField = wrapper.get('[data-testid="content-template-name"]')
+    const bodyField = wrapper.get('[data-testid="content-template-body"]')
+    expect(nameField.attributes('maxlength')).toBe('100')
+    expect(bodyField.attributes('maxlength')).toBe('10000')
+    expect(wrapper.get('[data-testid="content-template-cta"]').attributes('maxlength')).toBe('1000')
+    expect(wrapper.get('[data-testid="content-template-signature"]').attributes('maxlength')).toBe(
+      '1000',
+    )
+    expect(nameField.attributes('aria-invalid')).toBe('true')
+    expect(bodyField.attributes('aria-invalid')).toBe('true')
+    expect(wrapper.get('[data-testid="content-template-name-error"]').text()).toBe(
+      'composer.contentTemplates.errors.nameRequired',
+    )
+    expect(wrapper.get('[data-testid="content-template-body-error"]').text()).toBe(
+      'composer.contentTemplates.errors.bodyRequired',
+    )
+    expect(document.activeElement).toBe(nameField.element)
+    expect((nameField.element as HTMLInputElement).value).toBe('   ')
+    expect((bodyField.element as HTMLTextAreaElement).value).toBe('  \n ')
+    expect(api.createContentTemplate).not.toHaveBeenCalled()
+    wrapper.unmount()
   })
 
   it('removes a template only after deletion succeeds', async () => {
@@ -135,8 +214,8 @@ describe('ContentTemplateManagerDialog.vue', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('Weekly post')
-    expect(wrapper.get('[data-testid="content-template-error"]').text()).toContain(
-      'Permission denied',
+    expect(wrapper.get('[data-testid="content-template-error"]').text()).toBe(
+      'composer.contentTemplates.errors.delete',
     )
   })
 })

@@ -9,9 +9,6 @@ import com.profiletailors.smp.publishing.application.ListContentTemplatesQuery
 import com.profiletailors.smp.publishing.application.UpdateContentTemplateCommand
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
-import jakarta.validation.Valid
-import jakarta.validation.constraints.NotBlank
-import jakarta.validation.constraints.Size
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -33,7 +30,7 @@ class ContentTemplatesController(private val mediator: Mediator) {
 
     @Operation(summary = "Create a content template")
     @PostMapping(consumes = ["application/json"], version = "1")
-    suspend fun create(@Valid @RequestBody request: ContentTemplateRequest): ResponseEntity<ContentTemplateResult> =
+    suspend fun create(@RequestBody request: ContentTemplateRequest): ResponseEntity<ContentTemplateResult> =
         ResponseEntity.status(HttpStatus.CREATED).body(
             mediator.send(
                 CreateContentTemplateCommand(
@@ -49,7 +46,7 @@ class ContentTemplatesController(private val mediator: Mediator) {
     @PatchMapping("/{templateId}", consumes = ["application/json"], version = "1")
     suspend fun update(
         @PathVariable templateId: String,
-        @Valid @RequestBody request: ContentTemplateRequest,
+        @RequestBody request: ContentTemplateRequest,
     ): ContentTemplateResult = mediator.send(
         UpdateContentTemplateCommand(
             templateId = templateId,
@@ -69,10 +66,7 @@ class ContentTemplatesController(private val mediator: Mediator) {
 }
 
 data class ContentTemplateRequest(
-    @field:NotBlank
-    @field:Size(max = 255)
     val name: String,
-    @field:NotBlank
     val bodyText: String,
     val callToAction: String? = null,
     val signature: String? = null,

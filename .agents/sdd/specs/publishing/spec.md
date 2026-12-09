@@ -2889,14 +2889,25 @@ authenticated request, require active membership before repository access, and s
 lookup, update, and delete by that workspace. Non-members MUST receive `403`; a missing template or
 one owned by another workspace MUST appear as `404`.
 
-Templates MUST contain a non-blank `name` and `bodyText`; `callToAction` and `signature` MAY be
-empty. The composer MUST allow authorized workspace members to create, list, edit, delete, and apply
-templates. Applying a template MUST join non-empty fields in `bodyText`, `callToAction`, `signature`
-order with one blank line between fields, and MUST replace only the base composer text. If base text
-is non-empty, the composer MUST ask for confirmation before replacing it. Declining MUST preserve
-the base text. Applying a template MUST NOT change channel-specific overrides, selected accounts,
-attachments, scheduling, hashtags, or CSV import state. Failed API operations MUST preserve the
-current editor and saved-template state and show an error.
+Templates MUST contain a non-blank `name` of at most 100 characters and `bodyText` of at most 10,000
+characters. Optional `callToAction` and `signature` values MAY be empty and MUST each be at most
+1,000 characters. The server MUST measure input lengths before trimming, including whitespace-only
+values. Create and update requests with any over-limit field MUST return
+HTTP 400 Problem Details with title `Invalid content template`, detail
+`Content template {field} must not exceed {maxLength} characters.`, and properties `field` and
+`maxLength`; the server MUST reject the input without truncation. A workspace MUST NOT save more than
+100 templates. A create request when 100 templates already exist MUST return HTTP 409 Problem
+Details with title `Content template limit reached`, detail
+`A workspace can save at most 100 content templates.`, and property `limit: 100`. The quota check and
+create MUST be atomic for concurrent requests. Updates MUST NOT consume additional quota. Listing
+MUST return no more than 100 templates and MUST NOT delete rows beyond that result bound. The composer
+MUST allow authorized workspace members to create, list, edit, delete, and apply templates. Applying
+a template MUST join non-empty fields in `bodyText`, `callToAction`, `signature` order with one blank
+line between fields, and MUST replace only the base composer text. If base text is non-empty, the
+composer MUST ask for confirmation before replacing it. Declining MUST preserve the base text.
+Applying a template MUST NOT change channel-specific overrides, selected accounts, attachments,
+scheduling, hashtags, or CSV import state. Failed API operations MUST preserve the current editor
+and saved-template state and show an error.
 
 #### Scenario: Template CRUD uses the active workspace
 
@@ -2905,6 +2916,41 @@ current editor and saved-template state and show an error.
 - THEN every read and write MUST target workspace A
 - AND non-blank name and body text MUST be required
 - AND optional call-to-action and signature values MUST be preserved
+
+#### Scenario: Maximum field lengths are accepted
+
+- GIVEN a member submits a template with `name` of 100 characters, `bodyText` of 10,000 characters, and optional fields each of 1,000 characters or fewer
+- WHEN the member creates or updates the template
+- THEN the request MUST succeed and every submitted field MUST be preserved after normal trimming
+
+#### Scenario: Over-limit template fields are rejected
+
+- GIVEN a member submits a create or update request with `name` over 100 characters, `bodyText` over 10,000 characters, `callToAction` over 1,000 characters, or `signature` over 1,000 characters, including whitespace-only values
+- WHEN the server validates the request
+- THEN the server MUST return HTTP 400 Problem Details with the field-specific limit
+- AND the server MUST NOT truncate or persist the over-limit value
+
+#### Scenario: Workspace template quota is enforced
+
+- GIVEN workspace A already has 100 saved templates
+- WHEN a member creates another template
+- THEN the server MUST return HTTP 409 Problem Details with `limit: 100`
+- AND workspace A MUST still contain exactly the existing 100 templates
+- AND an update to an existing template MUST remain allowed
+
+#### Scenario: Concurrent template creates preserve the quota
+
+- GIVEN workspace A has 99 saved templates
+- WHEN two members concurrently create a template
+- THEN no more than one create MUST succeed
+- AND workspace A MUST NOT contain more than 100 templates
+
+#### Scenario: Template listing is bounded without deleting rows
+
+- GIVEN workspace A has more than 100 stored templates
+- WHEN a member lists templates
+- THEN the response MUST contain no more than 100 templates
+- AND the server MUST NOT delete rows outside the response
 
 #### Scenario: Cross-workspace template access is rejected
 

@@ -40,7 +40,7 @@ databaseChangeLog:
       author: yacosta738
       context: "@uuid-native-identifiers"
       preConditions:
-        - onFail: MARK_RAN
+        - onFail: CONTINUE
         - sqlCheck:
             expectedResult: uuid
             sql: "SELECT udt_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'workspaces' AND column_name = 'id'"

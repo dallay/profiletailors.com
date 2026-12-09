@@ -27,6 +27,11 @@ const isFormOpen = ref(false)
 const editingTemplateId = ref<string | null>(null)
 const pendingDeleteId = ref<string | null>(null)
 const draft = ref<ContentTemplateInput>(emptyDraft())
+const nameInput = ref<HTMLInputElement | null>(null)
+const bodyInput = ref<HTMLTextAreaElement | null>(null)
+const nameInvalid = ref(false)
+const bodyInvalid = ref(false)
+let listRequestId = 0
 const formTitle = computed(() =>
   editingTemplateId.value ? t('composer.contentTemplates.editTitle') : t('composer.contentTemplates.createTitle'),
 )
@@ -36,7 +41,20 @@ function emptyDraft(): ContentTemplateInput {
 }
 
 function errorText(cause: unknown, fallbackKey: string): string {
-  return cause instanceof Error && cause.message.trim() ? cause.message : t(fallbackKey)
+  if (!(cause instanceof Error) || !('title' in cause) || typeof cause.title !== 'string') {
+    return t(fallbackKey)
+  }
+
+  switch (cause.title) {
+    case 'Content template not found':
+      return t('composer.contentTemplates.errors.notFound')
+    case 'Content template limit reached':
+      return t('composer.contentTemplates.errors.quota')
+    case 'Invalid content template':
+      return t('composer.contentTemplates.errors.invalid')
+    default:
+      return t(fallbackKey)
+  }
 }
 
 function closeDialog(open: boolean) {
@@ -44,21 +62,32 @@ function closeDialog(open: boolean) {
 }
 
 async function loadTemplates() {
+  const requestId = ++listRequestId
   isLoading.value = true
   error.value = null
   try {
-    templates.value = (await listContentTemplates()).templates
+    const result = await listContentTemplates()
+    if (requestId === listRequestId) templates.value = result.templates
   } catch (cause) {
-    error.value = errorText(cause, 'composer.contentTemplates.errors.load')
+    if (requestId === listRequestId) {
+      error.value = errorText(cause, 'composer.contentTemplates.errors.load')
+    }
   } finally {
-    isLoading.value = false
+    if (requestId === listRequestId) isLoading.value = false
   }
+}
+
+function invalidatePendingListRequest() {
+  listRequestId += 1
+  isLoading.value = false
 }
 
 function startCreate() {
   draft.value = emptyDraft()
   editingTemplateId.value = null
   pendingDeleteId.value = null
+  nameInvalid.value = false
+  bodyInvalid.value = false
   isFormOpen.value = true
   error.value = null
 }
@@ -72,6 +101,8 @@ function startEdit(template: ContentTemplate) {
   }
   editingTemplateId.value = template.id
   pendingDeleteId.value = null
+  nameInvalid.value = false
+  bodyInvalid.value = false
   isFormOpen.value = true
   error.value = null
 }
@@ -80,19 +111,29 @@ function cancelEdit() {
   isFormOpen.value = false
   editingTemplateId.value = null
   draft.value = emptyDraft()
+  nameInvalid.value = false
+  bodyInvalid.value = false
 }
 
 async function saveTemplate() {
+  error.value = null
+  nameInvalid.value = !draft.value.name.trim()
+  bodyInvalid.value = !draft.value.bodyText.trim()
+  if (nameInvalid.value || bodyInvalid.value) {
+    if (nameInvalid.value) nameInput.value?.focus()
+    else bodyInput.value?.focus()
+    return
+  }
+
   const input = {
     name: draft.value.name.trim(),
     bodyText: draft.value.bodyText.trim(),
     callToAction: draft.value.callToAction.trim(),
     signature: draft.value.signature.trim(),
   }
-  if (!input.name || !input.bodyText) return
 
+  invalidatePendingListRequest()
   isSaving.value = true
-  error.value = null
   const templateId = editingTemplateId.value
   try {
     const saved = templateId
@@ -110,6 +151,7 @@ async function saveTemplate() {
 }
 
 async function confirmDelete(templateId: string) {
+  invalidatePendingListRequest()
   deletingTemplateId.value = templateId
   error.value = null
   try {
@@ -221,28 +263,53 @@ watch(
         </li>
       </ul>
 
-      <form v-if="isFormOpen" class="space-y-3 rounded-md border p-3" @submit.prevent="saveTemplate">
+      <form v-if="isFormOpen" class="space-y-3 rounded-md border p-3" novalidate @submit.prevent="saveTemplate">
         <h3 class="font-medium">{{ formTitle }}</h3>
         <label class="block space-y-1">
           <span>{{ t('composer.contentTemplates.name') }}</span>
           <input
             v-model="draft.name"
+            ref="nameInput"
             class="w-full rounded-md border px-3 py-2"
             data-testid="content-template-name"
-            maxlength="255"
+            maxlength="100"
             required
+            :aria-invalid="nameInvalid ? 'true' : undefined"
+            :aria-describedby="nameInvalid ? 'content-template-name-error' : undefined"
+            @input="nameInvalid = false"
           >
         </label>
+        <p
+          v-if="nameInvalid"
+          id="content-template-name-error"
+          class="text-sm text-destructive"
+          data-testid="content-template-name-error"
+        >
+          {{ t('composer.contentTemplates.errors.nameRequired') }}
+        </p>
         <label class="block space-y-1">
           <span>{{ t('composer.contentTemplates.body') }}</span>
           <textarea
             v-model="draft.bodyText"
+            ref="bodyInput"
             class="w-full rounded-md border px-3 py-2"
             data-testid="content-template-body"
             rows="5"
+            maxlength="10000"
             required
+            :aria-invalid="bodyInvalid ? 'true' : undefined"
+            :aria-describedby="bodyInvalid ? 'content-template-body-error' : undefined"
+            @input="bodyInvalid = false"
           />
         </label>
+        <p
+          v-if="bodyInvalid"
+          id="content-template-body-error"
+          class="text-sm text-destructive"
+          data-testid="content-template-body-error"
+        >
+          {{ t('composer.contentTemplates.errors.bodyRequired') }}
+        </p>
         <label class="block space-y-1">
           <span>{{ t('composer.contentTemplates.callToAction') }}</span>
           <textarea
@@ -250,6 +317,7 @@ watch(
             class="w-full rounded-md border px-3 py-2"
             data-testid="content-template-cta"
             rows="2"
+            maxlength="1000"
           />
         </label>
         <label class="block space-y-1">
@@ -259,6 +327,7 @@ watch(
             class="w-full rounded-md border px-3 py-2"
             data-testid="content-template-signature"
             rows="2"
+            maxlength="1000"
           />
         </label>
         <div class="flex justify-end gap-2">

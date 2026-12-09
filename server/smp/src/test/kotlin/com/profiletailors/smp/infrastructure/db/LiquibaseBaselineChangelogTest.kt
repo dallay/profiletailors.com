@@ -48,6 +48,17 @@ class LiquibaseBaselineChangelogTest {
     }
 
     @Test
+    fun `content template UUID foreign key stays opt-in and pending for varchar schemas`() {
+        val changeset = resourceText("db/changelog/publishing/003-finalize-content-templates.yaml")
+            .substringAfter("id: publishing-003-add-content-template-workspace-fk-uuid")
+
+        changeset shouldContain "context: \"@uuid-native-identifiers\""
+        changeset shouldContain "onFail: CONTINUE"
+        changeset shouldContain "expectedResult: uuid"
+        changeset shouldNotContain "onFail: MARK_RAN"
+    }
+
+    @Test
     fun `baseline changelogs define required phase one tables`() {
         val tables = listOf(
             "db/changelog/identity/001-create-principals.yaml" to "principals",

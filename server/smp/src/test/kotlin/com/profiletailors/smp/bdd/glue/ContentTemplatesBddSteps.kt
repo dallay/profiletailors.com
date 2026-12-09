@@ -5,17 +5,24 @@ import io.cucumber.java.Before
 import io.cucumber.java.en.Given
 import io.cucumber.java.en.Then
 import io.cucumber.java.en.When
+import kotlinx.coroutines.reactor.awaitSingle
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
+import org.springframework.r2dbc.core.DatabaseClient
 import org.springframework.test.web.reactive.server.EntityExchangeResult
 import org.springframework.test.web.reactive.server.WebTestClient
+import java.util.UUID
 
 class ContentTemplatesBddSteps {
     @Autowired
     private lateinit var webTestClient: WebTestClient
+
+    @Autowired
+    private lateinit var databaseClient: DatabaseClient
 
     private var latestResponse: EntityExchangeResult<ByteArray>? = null
     private var currentTemplateId: String? = null
@@ -37,6 +44,47 @@ class ContentTemplatesBddSteps {
     @When("the client creates a content template named {string} with body {string} and no optional fields")
     fun createContentTemplateWithoutOptionalFields(name: String, bodyText: String) {
         postContentTemplate(name, bodyText, "", "")
+    }
+
+    @When("the client creates a content template with body text over the limit")
+    fun createContentTemplateWithOversizedBodyText() {
+        postContentTemplate("Weekly post", "x".repeat(MAX_BODY_TEXT_LENGTH + 1), "", "")
+    }
+
+    @When("the client creates a content template with whitespace-only body text over the limit")
+    fun createContentTemplateWithOversizedWhitespaceBodyText() {
+        postContentTemplate("Weekly post", " ".repeat(MAX_BODY_TEXT_LENGTH + 1), "", "")
+    }
+
+    @When("the client updates a content template with body text over the limit")
+    fun updateContentTemplateWithOversizedBodyText() {
+        val templateId = requireNotNull(currentTemplateId) { "No content template to update" }
+        latestResponse = webTestClient.patch()
+            .uri("$CONTENT_TEMPLATES_PATH/$templateId")
+            .headers(::addWorkspaceHeaders)
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(payload("Weekly post", "x".repeat(MAX_BODY_TEXT_LENGTH + 1), "", ""))
+            .exchange()
+            .expectBody()
+            .returnResult()
+    }
+
+    @Given("the active workspace has the maximum number of content templates")
+    fun seedWorkspaceTemplateQuota() = runBlocking {
+        databaseClient.sql(
+            """
+                INSERT INTO publishing_content_templates (
+                    id, workspace_id, name, body_text, call_to_action, signature, created_at, updated_at
+                )
+                SELECT md5('bdd-content-template-' || series)::uuid, :workspaceId, 'Template', 'Main content', '', '',
+                    NOW(), NOW()
+                FROM generate_series(1, $MAX_TEMPLATES_PER_WORKSPACE) AS series
+            """.trimIndent(),
+        )
+            .bind("workspaceId", UUID.fromString(BddDatabaseSupport.WORKSPACE_ID))
+            .fetch()
+            .rowsUpdated()
+            .awaitSingle()
     }
 
     @Given("a content template named {string} with body {string} exists")
@@ -83,6 +131,18 @@ class ContentTemplatesBddSteps {
             .returnResult()
     }
 
+    @When("the client updates a content template with an invalid identifier")
+    fun updateContentTemplateWithInvalidIdentifier() {
+        latestResponse = webTestClient.patch()
+            .uri("$CONTENT_TEMPLATES_PATH/not-a-uuid")
+            .headers(::addWorkspaceHeaders)
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(payload("Weekly post", "Main content", "", ""))
+            .exchange()
+            .expectBody()
+            .returnResult()
+    }
+
     @When("the client deletes the content template")
     fun deleteContentTemplate() {
         val templateId = requireNotNull(currentTemplateId) { "No content template to delete" }
@@ -97,6 +157,29 @@ class ContentTemplatesBddSteps {
     @Then("the content template response status should be {int}")
     fun verifyContentTemplateStatus(expectedStatus: Int) {
         assertEquals(expectedStatus, latestResponse?.status?.value(), "Unexpected HTTP status")
+    }
+
+    @Then("the content template size error should identify field {string} with limit {int}")
+    fun verifyContentTemplateSizeProblemDetail(field: String, maximumLength: Int) {
+        val problem = responseBody()
+        assertEquals("Invalid content template", problem.path("title").asText())
+        assertEquals(
+            "Content template $field must not exceed $maximumLength characters.",
+            problem.path("detail").asText(),
+        )
+        assertEquals(field, problem.path("field").asText())
+        assertEquals(maximumLength, problem.path("maxLength").asInt())
+    }
+
+    @Then("the content template quota error should report a limit of {int}")
+    fun verifyContentTemplateQuotaProblemDetail(maximumCount: Int) {
+        val problem = responseBody()
+        assertEquals("Content template limit reached", problem.path("title").asText())
+        assertEquals(
+            "A workspace can save at most $maximumCount content templates.",
+            problem.path("detail").asText(),
+        )
+        assertEquals(maximumCount, problem.path("limit").asInt())
     }
 
     @Then("the content template name should be {string}")
@@ -143,6 +226,8 @@ class ContentTemplatesBddSteps {
     )
 
     companion object {
+        private const val MAX_BODY_TEXT_LENGTH = 10_000
+        private const val MAX_TEMPLATES_PER_WORKSPACE = 100
         private const val CONTENT_TEMPLATES_PATH = "/api/publishing/content-templates"
     }
 }

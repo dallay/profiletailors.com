@@ -93,6 +93,11 @@ export default {
       load: 'No se pudieron cargar las plantillas de contenido.',
       save: 'No se pudo guardar esta plantilla de contenido.',
       delete: 'No se pudo eliminar esta plantilla de contenido.',
+      notFound: 'Esta plantilla ya no existe. Actualiza la lista e inténtalo de nuevo.',
+      invalid: 'Algunos datos de la plantilla no son válidos. Revísalos e inténtalo de nuevo.',
+      quota: 'Este espacio de trabajo alcanzó el límite de plantillas de contenido.',
+      nameRequired: 'Escribe un nombre para la plantilla.',
+      bodyRequired: 'Escribe el texto de la publicación para la plantilla.',
     },
   },
   markdown: {
