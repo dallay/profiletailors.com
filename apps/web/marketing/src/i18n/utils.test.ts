@@ -256,7 +256,9 @@ describe('i18n utils', () => {
       expect(tEn.hero.roadmap).toBe(
         'Roadmap: LinkedIn publishing once validated, then Threads. Instagram only after Threads works.'
       );
-      expect(tEs.hero.roadmap).toContain('Instagram solo cuando Threads funcione');
+      expect(tEs.hero.roadmap).toBe(
+        'Hoja de ruta: publicación en LinkedIn tras la validación, luego Threads. Instagram solo cuando Threads funcione.'
+      );
       const instagramMentions = marketingCopy.split('Instagram').length - 1;
       expect(instagramMentions).toBe(2);
       expect(tEn.hero.status).toContain('JavaScript is required');

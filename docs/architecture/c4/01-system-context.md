@@ -43,7 +43,7 @@ Rel(team_admin, profile_tailors, "Manages team and permissions", "HTTPS")
 Rel(analyst, profile_tailors, "Views analytics and reports", "HTTPS")
 
 Rel(profile_tailors, twitter, "Planned: publishes posts, fetches engagement", "HTTPS/REST")
-Rel(profile_tailors, linkedin, "Publishes posts, fetches engagement (once validated)", "HTTPS/REST")
+Rel(profile_tailors, linkedin, "Publishing after validation, engagement sync planned", "HTTPS/REST")
 Rel(profile_tailors, instagram, "Planned: publishes posts, fetches engagement", "HTTPS/REST")
 Rel(profile_tailors, facebook, "Planned: publishes posts, fetches engagement", "HTTPS/REST")
 Rel(profile_tailors, tiktok, "Planned: publishes posts, fetches engagement", "HTTPS/REST")
@@ -85,7 +85,7 @@ graph TB
     TA -->|Manages team and permissions| PT
     AN -->|Views analytics and reports| PT
 
-    PT -->|Publishes posts, fetches engagement (once validated)| LI
+    PT -->|Publishing after validation, engagement sync planned| LI
     PT -->|Planned: publishes posts, fetches engagement| IG
     PT -->|Planned: publishes posts, fetches engagement| FB
     PT -->|Planned: publishes posts, fetches engagement| TT
@@ -141,11 +141,18 @@ graph TB
 
 #### Social Media Platforms
 
-- LinkedIn is the only integration being validated: publishing opens once
-  validation passes, and engagement is fetched for analytics.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:8d58cb8f992c4738c7ca40d431e78a47f02a070bad54b9cbd22de2480701f2ec -->
+
+- LinkedIn publishing opens once validation passes. Existing analytics use published
+  post records and placeholder engagement metrics. Syncing engagement metrics from
+  LinkedIn is planned.
 - Threads is next, then Instagram once Threads works; Twitter/X, Facebook,
   and TikTok are planned and not implemented.
 - OAuth2 flows are used to authorize Profile Tailors to act on behalf of users.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 #### Supporting Services
 
