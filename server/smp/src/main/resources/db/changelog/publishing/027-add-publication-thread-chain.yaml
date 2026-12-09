@@ -1,0 +1,46 @@
+databaseChangeLog:
+  - changeSet:
+      id: publishing-027-add-publication-thread-chain
+      author: yacosta738
+      changes:
+        - addColumn:
+            tableName: publications
+            columns:
+              - column:
+                  name: parent_publication_id
+                  type: uuid
+                  constraints:
+                    nullable: true
+                    foreignKeyName: fk_publications_parent_publication
+                    referencedTableName: publications
+                    referencedColumnNames: id
+                    deleteCascade: true
+              - column:
+                  name: delay_minutes
+                  type: integer
+                  constraints:
+                    nullable: true
+              - column:
+                  name: thread_position
+                  type: integer
+                  constraints:
+                    nullable: true
+        - createIndex:
+            tableName: publications
+            indexName: idx_publications_parent
+            columns:
+              - column:
+                  name: parent_publication_id
+      rollback:
+        - dropIndex:
+            tableName: publications
+            indexName: idx_publications_parent
+        - dropColumn:
+            tableName: publications
+            columnName: thread_position
+        - dropColumn:
+            tableName: publications
+            columnName: delay_minutes
+        - dropColumn:
+            tableName: publications
+            columnName: parent_publication_id

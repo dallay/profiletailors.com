@@ -1,0 +1,97 @@
+databaseChangeLog:
+  - changeSet:
+      id: publishing-026-create-channel-posting-slots
+      author: yacosta738
+      changes:
+        - createTable:
+            tableName: channel_posting_schedules
+            columns:
+              - column:
+                  name: social_account_id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_channel_posting_schedules
+                    nullable: false
+                    foreignKeyName: fk_channel_posting_schedules_account
+                    referencedTableName: social_accounts
+                    referencedColumnNames: id
+                    deleteCascade: true
+              - column:
+                  name: workspace_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_channel_posting_schedules_workspace
+                    referencedTableName: workspaces
+                    referencedColumnNames: id
+                    deleteCascade: true
+              - column:
+                  name: timezone
+                  type: varchar(64)
+                  defaultValue: UTC
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: channel_posting_schedules
+            indexName: idx_channel_posting_schedules_workspace
+            columns:
+              - column:
+                  name: workspace_id
+        - createTable:
+            tableName: channel_posting_slots
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_channel_posting_slots
+                    nullable: false
+              - column:
+                  name: workspace_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: social_account_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_channel_posting_slots_schedule
+                    referencedTableName: channel_posting_schedules
+                    referencedColumnNames: social_account_id
+                    deleteCascade: true
+              - column:
+                  name: day_of_week
+                  type: smallint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: minute_of_day
+                  type: smallint
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: channel_posting_slots
+            columnNames: social_account_id, day_of_week, minute_of_day
+            constraintName: uq_channel_posting_slots_account_day_minute
+        - createIndex:
+            tableName: channel_posting_slots
+            indexName: idx_channel_posting_slots_workspace_account
+            columns:
+              - column:
+                  name: workspace_id
+              - column:
+                  name: social_account_id
+      rollback:
+        - dropTable:
+            tableName: channel_posting_slots
+        - dropTable:
+            tableName: channel_posting_schedules

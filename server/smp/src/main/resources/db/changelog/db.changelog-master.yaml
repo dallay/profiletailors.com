@@ -207,3 +207,19 @@ databaseChangeLog:
       file: db/changelog/platform-admin/012-system-bootstrap-actors.yaml
   - include:
       file: db/changelog/platform-admin/013-bootstrap-invitations.yaml
+  - include:
+      file: db/changelog/publishing/026-create-channel-posting-slots.yaml
+  - include:
+      file: db/changelog/publishing/027-add-publication-thread-chain.yaml
+  - include:
+      file: db/changelog/publishing/028-create-publishing-organization-tools.yaml
+  - include:
+      file: db/changelog/analytics/001-create-analytics-metric-snapshots.yaml
+  - include:
+      file: db/changelog/publishing/029-create-publication-review-and-previews.yaml
+  - include:
+      file: db/changelog/publishing/030-create-channel-connect-links.yaml
+  - include:
+      file: db/changelog/publishing/031-create-webhooks-and-workspace-api-keys.yaml
+  - include:
+      file: db/changelog/publishing/032-create-rss-feeds-and-plugs.yaml

@@ -81,6 +81,7 @@ class IdentitySecurityChains(
             .pathMatchers(HttpMethod.POST, "/logout/connect/back-channel/*").permitAll()
             .pathMatchers(HttpMethod.POST, *LEGACY_PUBLIC_WRITE_PATHS).permitAll()
             .pathMatchers(HttpMethod.POST, "/api/waitlists/*/entries").permitAll()
+            .pathMatchers(HttpMethod.POST, "/api/public/connect-links/*/initiate").permitAll()
             .anyExchange().authenticated()
     }
 
@@ -93,6 +94,7 @@ class IdentitySecurityChains(
                 "/logout/connect/back-channel/*",
             ).permitAll()
             .pathMatchers(HttpMethod.POST, "/api/waitlists/*/entries").permitAll()
+            .pathMatchers(HttpMethod.POST, "/api/public/connect-links/*/initiate").permitAll()
             .anyExchange().authenticated()
     }
 
@@ -106,6 +108,8 @@ class IdentitySecurityChains(
             "/api/media/assets/*/preview",
             "/api/media/assets/*/content",
             "/api/media/proxy",
+            "/api/public/previews/*",
+            "/api/public/connect-links/*",
             "/{shortCode:[0-9A-Za-z]{1,32}}",
         )
 

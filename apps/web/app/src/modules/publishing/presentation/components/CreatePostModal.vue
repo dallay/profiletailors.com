@@ -35,6 +35,10 @@ import PostPreviewPanel from '@modules/publishing/presentation/components/compos
 import HashtagSuggestionPanel from '@modules/publishing/presentation/components/composer/HashtagSuggestionPanel.vue'
 import { useHashtagSuggestions } from '@modules/publishing/presentation/composables/useHashtagSuggestions'
 import type { ContentTemplate } from '@modules/publishing/services/content-templates-api'
+import {
+  resolveChannelNextSlot,
+  type NextSlotResolution,
+} from '@modules/publishing/services/channel-posting-slots-api'
 import type {
   PostPreviewMedia,
   PostPreviewModel,
@@ -47,6 +51,19 @@ import Spinner from '@/components/ui/spinner/Spinner.vue'
 import ComposerMediaPickerShell from '@modules/publishing/presentation/components/composer/ComposerMediaPickerShell.vue'
 import MediaProviderPanel from '@modules/publishing/presentation/components/composer/MediaProviderPanel.vue'
 import ComposerSchedulePanel from '@modules/publishing/presentation/components/composer/ComposerSchedulePanel.vue'
+import ComposerThreadFollowUps, {
+  type ComposerFollowUpItem,
+} from '@modules/publishing/presentation/components/composer/ComposerThreadFollowUps.vue'
+import ComposerOrganizationBar from '@modules/publishing/presentation/components/composer/ComposerOrganizationBar.vue'
+import {
+  assignPublicationTags,
+  listChannelSets,
+  listPublicationTags,
+  listSignatures,
+  type ChannelSet,
+  type PublicationTag,
+  type Signature,
+} from '@modules/publishing/services/publishing-organization-api'
 import ContentTemplateManagerDialog from '@modules/publishing/presentation/components/composer/ContentTemplateManagerDialog.vue'
 import MarkdownToolbar from '@modules/publishing/presentation/components/composer/MarkdownToolbar.vue'
 import ComposerChannelSelector from './ComposerChannelSelector.vue'
@@ -176,9 +193,58 @@ const {
   reset: resetShortlinks,
 } = useComposerShortlinks()
 const firstComment = ref('')
+const threadFollowUps = ref<ComposerFollowUpItem[]>([])
+const workspaceChannelSets = ref<ChannelSet[]>([])
+const workspaceSignatures = ref<Signature[]>([])
+const workspaceTags = ref<PublicationTag[]>([])
+const selectedTagIds = ref<string[]>([])
+
+watch(
+  () => props.isOpen,
+  async (isOpen) => {
+    if (!isOpen || !auth.isAuthenticated) return
+    const [sets, sigs, tags] = await Promise.all([
+      listChannelSets().catch(() => []),
+      listSignatures().catch(() => []),
+      listPublicationTags().catch(() => []),
+    ])
+    workspaceChannelSets.value = sets
+    workspaceSignatures.value = sigs
+    workspaceTags.value = tags
+  },
+)
+
+function applyChannelSet(accountIds: string[]) {
+  const matched = publishingStore.channels
+    .filter((channel) => accountIds.includes(channel.accountId))
+    .map((channel) => channel.id)
+  if (matched.length > 0) {
+    selectedChannelIds.value = matched
+    selectionTouched.value = true
+  }
+}
+
+function insertSignatureText(bodyText: string) {
+  const current = activeText.value.trimEnd()
+  activeText.value = current.length > 0 ? `${current}\n\n${bodyText}` : bodyText
+}
+
+function togglePublicationTag(tagId: string) {
+  if (selectedTagIds.value.includes(tagId)) {
+    selectedTagIds.value = selectedTagIds.value.filter((id) => id !== tagId)
+    return
+  }
+  selectedTagIds.value = [...selectedTagIds.value, tagId]
+}
+const maxFollowUpItems = computed(() =>
+  selectedChannels.value.some((channel) => channel.provider === 'linkedin') ? 3 : 10,
+)
 const createAnother = ref(false)
 const priorityMode = ref(false)
 const scheduleMode = ref<ComposerScheduleMode>('now')
+const resolvedNextSlot = ref<NextSlotResolution | null>(null)
+const isResolvingNextSlot = ref(false)
+let nextSlotRequestVersion = 0
 const isDatePickerOpen = ref(false)
 const isAiPanelOpen = ref(false)
 const isHashtagPanelOpen = ref(false)
@@ -288,6 +354,8 @@ const minTimeForDate = computed(() => {
 async function initEditMode(pub: NonNullable<typeof props.editingPublication>) {
   postText.value = pub.content ?? ''
   firstComment.value = ''
+  threadFollowUps.value = []
+  selectedTagIds.value = []
   priorityMode.value = pub.priority ?? false
   const modeMap: Record<string, ComposerScheduleMode> = {
     NOW: 'now',
@@ -346,6 +414,8 @@ function initCreateMode() {
   postText.value = hasPrefill ? props.initialContent?.trim() : ''
   resetShortlinks()
   firstComment.value = ''
+  threadFollowUps.value = []
+  selectedTagIds.value = []
   priorityMode.value = false
   scheduleMode.value = props.initialDate ? 'custom' : 'now'
   assetsTouched.value = false
@@ -494,6 +564,41 @@ const isCounterOverLimit = computed(() => counterRemaining.value < 0)
 const selectedChannels = computed(() =>
   publishingStore.channels.filter((channel) => selectedChannelIds.value.includes(channel.id)),
 )
+
+watch(
+  [
+    () => props.isOpen,
+    scheduleMode,
+    () => {
+      const primary = selectedChannels.value.find((ch) => Boolean(ch.accountId || ch.id))
+      return primary?.accountId ?? primary?.id ?? null
+    },
+  ],
+  async ([isOpen, mode, primaryAccountId]) => {
+    const requestVersion = ++nextSlotRequestVersion
+    if (!isOpen || mode !== 'next' || !primaryAccountId) {
+      resolvedNextSlot.value = null
+      isResolvingNextSlot.value = false
+      return
+    }
+    isResolvingNextSlot.value = true
+    try {
+      const result = await resolveChannelNextSlot(primaryAccountId)
+      if (requestVersion === nextSlotRequestVersion) {
+        resolvedNextSlot.value = result
+      }
+    } catch {
+      if (requestVersion === nextSlotRequestVersion) {
+        resolvedNextSlot.value = null
+      }
+    } finally {
+      if (requestVersion === nextSlotRequestVersion) {
+        isResolvingNextSlot.value = false
+      }
+    }
+  },
+  { immediate: true },
+)
 function effectiveRawFor(channelId: string): string {
   return overrides.value[channelId] ?? postText.value
 }
@@ -565,7 +670,23 @@ const selectedDateLabel = computed(() => {
 
 const scheduleHelperText = computed(() => {
   if (scheduleMode.value === 'now') return 'Publishes with the creation date and time.'
-  if (scheduleMode.value === 'next') return 'Publishes in the next available schedule slot.'
+  if (scheduleMode.value === 'next') {
+    if (isResolvingNextSlot.value) return 'Finding next available schedule slot...'
+    if (resolvedNextSlot.value?.nextSlotAt) {
+      const formatted = new Date(resolvedNextSlot.value.nextSlotAt).toLocaleString(undefined, {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+      return `Publishes in the next available schedule slot: ${formatted}.`
+    }
+    if (resolvedNextSlot.value && !resolvedNextSlot.value.hasConfiguredSlots) {
+      return 'No posting slots configured for this channel yet. Configure them in Channel Settings to queue automatically.'
+    }
+    return 'Publishes in the next available schedule slot.'
+  }
   return `Publishes on ${selectedDateLabel.value} at ${scheduleTime.value}.`
 })
 
@@ -1331,6 +1452,8 @@ function resetPostForm() {
   mediaError.value = null
   removeFile()
   firstComment.value = ''
+  threadFollowUps.value = []
+  selectedTagIds.value = []
   createAnother.value = false
   priorityMode.value = false
   picker.draftAttachmentIds.value = []
@@ -1419,6 +1542,14 @@ async function handleCreateSubmit(
     }),
   )
   if (targets.length === 0) return
+  const followUps = [
+    ...(firstComment.value.trim().length > 0
+      ? [{ bodyText: firstComment.value.trim(), delayMinutes: 0 }]
+      : []),
+    ...threadFollowUps.value
+      .filter((item) => item.bodyText.trim().length > 0)
+      .map((item) => ({ bodyText: item.bodyText.trim(), delayMinutes: item.delayMinutes })),
+  ]
   const result = await publishingStore.scheduleMultiChannel({
     title: 'Post from App',
     scheduleMode: backendScheduleMode,
@@ -1426,6 +1557,7 @@ async function handleCreateSubmit(
     nextSlotAfter: scheduleMode.value === 'next' ? now.value.toISOString() : undefined,
     priority: priorityMode.value,
     assetIds: [...picker.draftAttachmentIds.value],
+    ...(followUps.length > 0 ? { followUps } : {}),
     targets,
   })
   if (result.status === 'ALL_FAILED') {
@@ -1450,6 +1582,14 @@ async function handleCreateSubmit(
   }
   const firstCreated = result.results.find((item) => item.publicationId)?.publicationId
   if (!firstCreated) return
+  if (selectedTagIds.value.length > 0) {
+    const createdIds = result.results
+      .map((item) => item.publicationId)
+      .filter((id): id is string => Boolean(id))
+    await Promise.all(
+      createdIds.map((pubId) => assignPublicationTags(pubId, selectedTagIds.value).catch(() => [])),
+    )
+  }
   if (failedShortlinkUrls.value.length > 0) {
     toast.warning(`${t('shortlinks.createFailed')} ${failedShortlinkUrls.value.join(', ')}`)
   }
@@ -2110,6 +2250,24 @@ async function handleCreateSubmit(
               class="w-full bg-bg-primary border border-border-visible rounded-xl px-4 py-2.5 text-xs text-text-body placeholder:text-text-secondary focus:outline-none focus:border-text-display font-sans"
             />
           </div>
+
+          <ComposerThreadFollowUps
+            v-if="!isEditMode"
+            :items="threadFollowUps"
+            :max-items="maxFollowUpItems"
+            @update:items="(items) => (threadFollowUps = items)"
+          />
+
+          <ComposerOrganizationBar
+            v-if="!isEditMode"
+            :channel-sets="workspaceChannelSets"
+            :signatures="workspaceSignatures"
+            :tags="workspaceTags"
+            :selected-tag-ids="selectedTagIds"
+            @apply-channel-set="applyChannelSet"
+            @insert-signature="insertSignatureText"
+            @toggle-tag="togglePublicationTag"
+          />
         </div>
 
         <HashtagSuggestionPanel

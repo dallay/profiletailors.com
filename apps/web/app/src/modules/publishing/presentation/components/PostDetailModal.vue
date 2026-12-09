@@ -7,6 +7,7 @@ import { usePublishingStore, type Publication } from '@modules/publishing/infras
 import { usePublishingErrors } from '@modules/publishing/presentation/composables/usePublishingErrors'
 import { getProviderBadge } from '@shared/lib/provider-styles'
 import RecurringScheduleModal from './RecurringScheduleModal.vue'
+import PublicationReviewPanel from './PublicationReviewPanel.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -464,6 +465,9 @@ function cancelReschedule() {
           </div>
           </div>
         </footer>
+        <div v-if="publication" class="px-6 pb-6">
+          <PublicationReviewPanel :publication-id="publication.id" />
+        </div>
       </dialog>
     </div>
     <RecurringScheduleModal

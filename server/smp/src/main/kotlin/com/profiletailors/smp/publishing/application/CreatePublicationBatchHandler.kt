@@ -15,6 +15,7 @@ import com.profiletailors.smp.identity.application.requireEmailVerification
 import com.profiletailors.smp.media.application.MediaAssetResolver
 import com.profiletailors.smp.media.application.MediaServiceUnavailableException
 import com.profiletailors.smp.publishing.domain.AssetSourceType
+import com.profiletailors.smp.publishing.domain.FollowUpSpec
 import com.profiletailors.smp.publishing.domain.NoOpPublicationEventPublisher
 import com.profiletailors.smp.publishing.domain.ProviderCapabilityRegistry
 import com.profiletailors.smp.publishing.domain.ProviderCapabilityValidationInput
@@ -32,6 +33,7 @@ import com.profiletailors.smp.publishing.domain.PublicationLifecyclePolicy
 import com.profiletailors.smp.publishing.domain.PublicationRepository
 import com.profiletailors.smp.publishing.domain.PublicationSchedulingPolicy
 import com.profiletailors.smp.publishing.domain.PublicationStatus
+import com.profiletailors.smp.publishing.domain.PublicationThreadPolicy
 import com.profiletailors.smp.publishing.domain.PublicationValidationException
 import com.profiletailors.smp.publishing.domain.ScheduleMode
 import com.profiletailors.smp.publishing.domain.SocialAccount
@@ -61,6 +63,7 @@ internal class CreatePublicationBatchHandler(
     private val publicationEventPublisher: PublicationEventPublisher = NoOpPublicationEventPublisher,
     private val providerCapabilityRegistry: ProviderCapabilityRegistry? = null,
     private val membershipGate: WorkspaceMembershipGate,
+    private val channelNextSlotResolver: ChannelNextSlotResolver? = null,
 ) : CommandWithResultHandler<CreatePublicationBatchCommand, CreatePublicationBatchResult> {
 
     override suspend fun handle(command: CreatePublicationBatchCommand): CreatePublicationBatchResult {
@@ -142,19 +145,89 @@ internal class CreatePublicationBatchHandler(
         }
         val now = clock.instant()
         val draft = buildDraft(workspaceId, authorPrincipalId, command, target, groupId, account, now)
-        when (val validation = validateProvider(draft, account, assets, now)) {
-            is TargetValidation.Valid -> Unit
-            is TargetValidation.Invalid -> return PreparedTargetResult.Invalid(
+        val effectiveFollowUps = target.followUps ?: command.followUps
+        val validation = validateTarget {
+            validateDraftAndFollowUps(draft, account, assets, effectiveFollowUps, now)
+        }
+        if (validation is TargetValidation.Invalid) {
+            return PreparedTargetResult.Invalid(
                 capabilityViolation(target.socialAccountId, groupId, validation.cause),
             )
         }
-        val queued = PublicationLifecyclePolicy.queue(draft, schedulingPolicy.resolveDueAt(draft, now))
-        return PreparedTargetResult.Valid(index, target, queued, now)
+        val resolvedDueAt = resolveDueAt(workspaceId, draft, now)
+        val queued = PublicationLifecyclePolicy.queue(draft, resolvedDueAt)
+        val childDrafts = buildFollowUpDrafts(queued, effectiveFollowUps, resolvedDueAt, now)
+        return PreparedTargetResult.Valid(index, target, queued, childDrafts, now)
+    }
+
+    private fun validateDraftAndFollowUps(
+        draft: PublicationDraft,
+        account: SocialAccount,
+        assets: List<PublicationAsset>,
+        followUps: List<ThreadFollowUpItem>,
+        now: Instant,
+    ) {
+        when (val result = validateProvider(draft, account, assets, now)) {
+            is TargetValidation.Valid -> Unit
+            is TargetValidation.Invalid -> throw result.cause
+        }
+        PublicationThreadPolicy.validateFollowUps(
+            account.provider,
+            followUps.map { FollowUpSpec(it.bodyText, it.delayMinutes, it.assetIds) },
+        )
+    }
+
+    private fun buildFollowUpDrafts(
+        parent: PublicationDraft,
+        followUps: List<ThreadFollowUpItem>,
+        parentDueAt: Instant,
+        now: Instant,
+    ): List<PublicationDraft> {
+        var previousDueAt = parentDueAt
+        return followUps.mapIndexed { index, item ->
+            val childDueAt = PublicationThreadPolicy.computeChildScheduledAt(previousDueAt, item.delayMinutes)
+            previousDueAt = childDueAt
+            PublicationDraft(
+                id = UUID.randomUUID().toString(),
+                workspaceId = parent.workspaceId,
+                authorPrincipalId = parent.authorPrincipalId,
+                provider = parent.provider,
+                socialAccountId = parent.socialAccountId,
+                status = PublicationStatus.SCHEDULED,
+                scheduleMode = ScheduleMode.SCHEDULED_AT,
+                priority = parent.priority,
+                title = parent.title,
+                bodyText = item.bodyText,
+                assetIds = item.assetIds,
+                scheduledFor = childDueAt,
+                groupId = parent.groupId,
+                parentPublicationId = parent.id,
+                delayMinutes = item.delayMinutes,
+                threadPosition = index + 1,
+                createdAt = now,
+                updatedAt = now,
+            )
+        }
+    }
+
+    private suspend fun resolveDueAt(workspaceId: String, draft: PublicationDraft, now: Instant): Instant {
+        if (draft.scheduleMode == ScheduleMode.NEXT_SLOT && channelNextSlotResolver != null) {
+            val after = draft.nextSlotAfter?.takeIf { it.isAfter(now) } ?: now
+            val resolved = channelNextSlotResolver.resolve(workspaceId, draft.socialAccountId, after)
+            if (resolved.nextSlotAt != null) {
+                return resolved.nextSlotAt
+            }
+        }
+        return schedulingPolicy.resolveDueAt(draft, now)
     }
 
     private suspend fun persistPrepared(prepared: PreparedTargetResult.Valid): PersistedTarget {
         val created = publicationRepository.createDraft(prepared.draft)
         publicationJobRepository.enqueue(newJobFor(created, prepared.createdAt))
+        for (child in prepared.followUps) {
+            val createdChild = publicationRepository.createDraft(child)
+            publicationJobRepository.enqueue(newJobFor(createdChild, prepared.createdAt))
+        }
         return PersistedTarget(
             draft = created,
             result = BatchPublicationTargetResult(
@@ -302,6 +375,7 @@ internal class CreatePublicationBatchHandler(
             val index: Int,
             val target: BatchPublicationTarget,
             val draft: PublicationDraft,
+            val followUps: List<PublicationDraft>,
             val createdAt: Instant,
         ) : PreparedTargetResult
     }
