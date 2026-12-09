@@ -141,8 +141,6 @@ test('create, update, apply, and delete a reusable content template @integration
 
   const composer = new ComposeModalPage(page)
   await composer.expectVisible()
-  // Fill the draft before opening the template manager: while its modal
-  // dialog is open, the overlay blocks typing into the composer behind it.
   await composer.textarea.fill('Existing composer draft')
   await expect(composer.textarea).toHaveValue('Existing composer draft')
   await page.getByTestId('content-template-open').click()
