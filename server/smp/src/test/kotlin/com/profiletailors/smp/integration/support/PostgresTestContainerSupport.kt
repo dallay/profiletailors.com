@@ -113,6 +113,7 @@ object PostgresDatabaseCleanup {
         "DELETE FROM permissions",
         "DELETE FROM workspace_memberships",
         "DELETE FROM workspace_ownerships",
+        "DELETE FROM publishing_content_templates",
         "DELETE FROM workspaces",
         "DELETE FROM refresh_sessions",
         "DELETE FROM api_key_credentials",

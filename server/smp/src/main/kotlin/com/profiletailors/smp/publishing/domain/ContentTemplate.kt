@@ -13,4 +13,9 @@ data class ContentTemplate(
     val signature: String?,
     val createdAt: Instant,
     val updatedAt: Instant,
-)
+) {
+    init {
+        if (name.isBlank()) throw ContentTemplateNameBlankException()
+        if (bodyText.isBlank()) throw ContentTemplateBodyBlankException()
+    }
+}

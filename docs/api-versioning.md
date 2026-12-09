@@ -154,12 +154,12 @@ All routes use `version = "1"`, require `Accept: application/vnd.api.v1+json`, a
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/api/publishing/content-templates` | List templates for the active workspace; returns `{ "templates": [...] }` |
+| GET | `/api/publishing/content-templates` | List up to 100 templates for the active workspace; returns `{ "templates": [...] }` |
 | POST | `/api/publishing/content-templates` | Create a template; returns `201` and the created template |
 | PATCH | `/api/publishing/content-templates/{templateId}` | Update a template in the active workspace; returns the updated template |
 | DELETE | `/api/publishing/content-templates/{templateId}` | Delete a template in the active workspace; returns `204` |
 
-Create and update requests contain `name` and `bodyText` (both required and non-blank), plus optional `callToAction` and `signature` text. Responses include `id`, `workspaceId`, these four content fields, `createdAt`, and `updatedAt`. Invalid required fields return `400`; a non-member workspace request returns `403`; an unknown template or one outside the active workspace returns `404`.
+Create and update requests contain non-blank `name` (maximum 100 characters) and `bodyText` (maximum 10,000 characters), plus optional `callToAction` and `signature` text (maximum 1,000 characters each). The server measures submitted lengths before trimming, including whitespace-only values. Over-limit fields return `400` Problem Details with title `Invalid content template`, the field name, and `maxLength`. A workspace can save up to 100 templates; a create request after the limit returns `409` Problem Details with title `Content template limit reached` and `limit: 100`. Updates do not consume additional quota. Listing returns at most 100 templates and does not delete older rows. Responses include `id`, `workspaceId`, these four content fields, `createdAt`, and `updatedAt`. Invalid required fields return `400`; a non-member workspace request returns `403`; an unknown template or one outside the active workspace returns `404`.
 
 ## Platform admin user controls
 

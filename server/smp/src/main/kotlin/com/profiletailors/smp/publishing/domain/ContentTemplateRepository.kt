@@ -11,3 +11,6 @@ interface ContentTemplateRepository {
 
     suspend fun delete(workspaceId: String, templateId: String): Boolean
 }
+
+class ContentTemplateQuotaExceededException(val limit: Int) :
+    IllegalStateException("A workspace can save at most $limit content templates.")

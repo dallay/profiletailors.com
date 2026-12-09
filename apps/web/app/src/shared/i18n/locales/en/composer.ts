@@ -91,6 +91,11 @@ export default {
       load: 'Could not load content templates.',
       save: 'Could not save this content template.',
       delete: 'Could not delete this content template.',
+      notFound: 'This content template no longer exists. Reload the list and try again.',
+      invalid: 'Some template details are invalid. Review the fields and try again.',
+      quota: 'This workspace has reached the content-template limit.',
+      nameRequired: 'Enter a name for this template.',
+      bodyRequired: 'Enter post text for this template.',
     },
   },
   markdown: {
