@@ -1,6 +1,6 @@
 # Level 1: System Context Diagram
 
-**Last Updated: 2026-09-29
+**Last Updated: 2026-12-09
 
 ## Overview
 
@@ -42,11 +42,11 @@ Rel(content_creator, profile_tailors, "Creates and schedules posts", "HTTPS")
 Rel(team_admin, profile_tailors, "Manages team and permissions", "HTTPS")
 Rel(analyst, profile_tailors, "Views analytics and reports", "HTTPS")
 
-Rel(profile_tailors, twitter, "Publishes posts, fetches engagement", "HTTPS/REST")
-Rel(profile_tailors, linkedin, "Publishes posts, fetches engagement", "HTTPS/REST")
-Rel(profile_tailors, instagram, "Publishes posts, fetches engagement", "HTTPS/REST")
-Rel(profile_tailors, facebook, "Publishes posts, fetches engagement", "HTTPS/REST")
-Rel(profile_tailors, tiktok, "Publishes posts, fetches engagement", "HTTPS/REST")
+Rel(profile_tailors, twitter, "Planned: publishes posts, fetches engagement", "HTTPS/REST")
+Rel(profile_tailors, linkedin, "Publishes posts, fetches engagement (once validated)", "HTTPS/REST")
+Rel(profile_tailors, instagram, "Planned: publishes posts, fetches engagement", "HTTPS/REST")
+Rel(profile_tailors, facebook, "Planned: publishes posts, fetches engagement", "HTTPS/REST")
+Rel(profile_tailors, tiktok, "Planned: publishes posts, fetches engagement", "HTTPS/REST")
 
 Rel(profile_tailors, email_service, "Sends notifications", "HTTPS/REST")
 Rel(profile_tailors, storage, "Stores and retrieves media", "HTTPS/S3")
@@ -85,11 +85,11 @@ graph TB
     TA -->|Manages team and permissions| PT
     AN -->|Views analytics and reports| PT
 
-    PT -->|Publishes posts, fetches engagement| TW
-    PT -->|Publishes posts, fetches engagement| LI
-    PT -->|Publishes posts, fetches engagement| IG
-    PT -->|Publishes posts, fetches engagement| FB
-    PT -->|Publishes posts, fetches engagement| TT
+    PT -->|Publishes posts, fetches engagement (once validated)| LI
+    PT -->|Planned: publishes posts, fetches engagement| IG
+    PT -->|Planned: publishes posts, fetches engagement| FB
+    PT -->|Planned: publishes posts, fetches engagement| TT
+    PT -->|Planned: publishes posts, fetches engagement| TW
 
     PT -->|Sends notifications| EMAIL
     PT -->|Stores and retrieves media| STORAGE
@@ -141,8 +141,10 @@ graph TB
 
 #### Social Media Platforms
 
-- Profile Tailors publishes scheduled posts to each platform via their respective APIs.
-- Profile Tailors fetches engagement metrics (likes, comments, shares, impressions) for analytics.
+- LinkedIn is the only integration being validated: publishing opens once
+  validation passes, and engagement is fetched for analytics.
+- Threads is next, then Instagram once Threads works; Twitter/X, Facebook,
+  and TikTok are planned and not implemented.
 - OAuth2 flows are used to authorize Profile Tailors to act on behalf of users.
 
 #### Supporting Services
@@ -191,4 +193,4 @@ Profile Tailors enables teams to:
 - Team collaboration enhancements
 - Media asset management improvements
 
-Last Updated: 2026-09-29
+Last Updated: 2026-12-09

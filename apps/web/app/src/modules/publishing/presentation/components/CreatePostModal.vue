@@ -53,14 +53,6 @@ import ComposerChannelSelector from './ComposerChannelSelector.vue'
 
 type ComposerScheduleMode = 'now' | 'next' | 'custom'
 
-/**
- * AI assistant is hidden until an AI backend exists.
- *
- * The frontend client (`ai-content-api.ts`) calls `/api/v1/ai/*` endpoints,
- * but no server implements them yet, so the assistant UI would only ever
- * fail. Keep the client file untouched so the feature can be reactivated
- * by flipping this flag once a backend ships.
- */
 const AI_ASSISTANT_ENABLED = false
 const COMPOSER_SUPPORTED_MEDIA_TYPES = new Set([
   'image/jpeg',
