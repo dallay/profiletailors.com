@@ -255,7 +255,9 @@ describe('i18n utils', () => {
       }
       // Instagram may only appear in the roadmap line, which defers it
       // until after Threads works — never as available support.
-      expect(tEn.hero.roadmap).toContain('Instagram only after Threads works');
+      expect(tEn.hero.roadmap).toBe(
+        'Roadmap: LinkedIn publishing once validated, then Threads. Instagram only after Threads works.'
+      );
       expect(tEs.hero.roadmap).toContain('Instagram solo cuando Threads funcione');
       const instagramMentions = marketingCopy.split('Instagram').length - 1;
       expect(instagramMentions).toBe(2); // one per locale, both in the roadmap line

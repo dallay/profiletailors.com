@@ -1358,9 +1358,6 @@ describe('CreatePostModal.vue — Unsplash integration (WU3)', () => {
   })
 })
 
-// AI assistant UI is hidden behind AI_ASSISTANT_ENABLED = false in
-// CreatePostModal.vue (no AI backend exists yet). The tests below cover
-// that hidden UI and are skipped until the flag is turned back on.
 describe('CreatePostModal.vue — AI assistant', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -1388,6 +1385,14 @@ describe('CreatePostModal.vue — AI assistant', () => {
     await cleanupMountedWrappers()
     document.body.innerHTML = ''
     vi.unstubAllGlobals()
+  })
+
+  it('hides the AI assistant button when the composer is open', async () => {
+    const wrapper = mountModal([makeChannel('ac36c5e0-c4a6-5de8-abfe-1f3c50f83491')])
+    await flushModal(wrapper)
+
+    expect(getByTestId('composer-textarea')).toBeInstanceOf(HTMLTextAreaElement)
+    expect(document.querySelector('[data-testid="composer-ai-assist"]')).toBeNull()
   })
 
   it.skip('generates content, compares alternatives, and inserts the selected version into the editor', async () => {
