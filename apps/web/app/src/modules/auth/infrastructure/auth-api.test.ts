@@ -528,6 +528,60 @@ describe('createApiFetch', () => {
     expect(result).toEqual({ id: '9c49a19d-1574-5e8c-9196-48c9bba55351', text: 'Hello' })
   })
 
+  it('fetches and sends a CSRF token for unsafe raw requests', async () => {
+    mockImportMetaEnv({ VITE_API_BASE_URL: '' })
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ token: 'csrf-proof' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'created' }), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'updated' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const apiFetchRaw = createApiFetch({
+      getToken: () => 'access-token',
+      onRefresh: async () => null,
+      onUnauthenticated: vi.fn(),
+    }).raw
+
+    await apiFetchRaw('/api/templates', { method: 'POST' })
+    await apiFetchRaw('/api/templates/template-1', { method: 'PATCH' })
+    await apiFetchRaw('/api/templates/template-1', { method: 'DELETE' })
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/auth/csrf',
+      expect.objectContaining({ credentials: 'include' }),
+    )
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/templates',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ 'X-CSRF-TOKEN': 'csrf-proof' }),
+      }),
+    )
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      '/api/templates/template-1',
+      expect.objectContaining({
+        method: 'PATCH',
+        headers: expect.objectContaining({ 'X-CSRF-TOKEN': 'csrf-proof' }),
+      }),
+    )
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      4,
+      '/api/templates/template-1',
+      expect.objectContaining({
+        method: 'DELETE',
+        headers: expect.objectContaining({ 'X-CSRF-TOKEN': 'csrf-proof' }),
+      }),
+    )
+    await logoutBffSession()
+  })
+
   it('includes batch target outcomes in errors from all-failed responses', async () => {
     const outcomes = [
       {

@@ -139,4 +139,4 @@ Rollback owner and procedure:
 - [`controller-processor-matrix.md`](controller-processor-matrix.md)
 - [`ropa.md`](ropa.md)
 - [European Commission — information that organisations must provide](https://commission.europa.eu/law/law-topic/data-protection/information-business-and-organisations/obligations_en)
-- [US FTC — privacy and security guidance](https://www.ftc.gov/business-guidance/privacy-security)
+- [US FTC — data security guidance for businesses](https://www.ftc.gov/business-guidance/privacy-security/data-security)

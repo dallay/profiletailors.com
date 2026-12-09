@@ -1,28 +1,40 @@
 package com.profiletailors.smp.publishing.infrastructure.persistence
 
 import com.profiletailors.smp.publishing.domain.ContentTemplate
+import com.profiletailors.smp.publishing.domain.ContentTemplateLimits
+import com.profiletailors.smp.publishing.domain.ContentTemplateQuotaExceededException
 import com.profiletailors.smp.publishing.domain.ContentTemplateRepository
 import kotlinx.coroutines.reactor.awaitSingle
 import kotlinx.coroutines.reactor.awaitSingleOrNull
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.r2dbc.core.DatabaseClient
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.reactive.TransactionalOperator
+import org.springframework.transaction.reactive.executeAndAwait
+import java.time.Duration
 import java.time.OffsetDateTime
 import java.util.UUID
 
 @Repository
-class R2dbcContentTemplateRepository(private val databaseClient: DatabaseClient) : ContentTemplateRepository {
+class R2dbcContentTemplateRepository(
+    private val databaseClient: DatabaseClient,
+    private val transaction: TransactionalOperator,
+    @Value("\${publishing.content-templates.query-timeout}") private val queryTimeout: Duration,
+) : ContentTemplateRepository {
     override suspend fun listByWorkspace(workspaceId: String): List<ContentTemplate> = databaseClient.sql(
         """
             SELECT $CONTENT_TEMPLATE_FIELDS
             FROM $CONTENT_TEMPLATE_TABLE
             WHERE workspace_id = :$WORKSPACE_ID_PARAMETER
             ORDER BY created_at ASC
+            LIMIT ${ContentTemplateLimits.MAX_TEMPLATES_PER_WORKSPACE}
         """.trimIndent(),
     )
         .bind(WORKSPACE_ID_PARAMETER, UUID.fromString(workspaceId))
         .map { row, _ -> mapRow(row) }
         .all()
         .collectList()
+        .timeout(queryTimeout)
         .awaitSingle()
 
     override suspend fun findByWorkspaceAndId(workspaceId: String, templateId: String): ContentTemplate? =
@@ -37,9 +49,40 @@ class R2dbcContentTemplateRepository(private val databaseClient: DatabaseClient)
             .bind(TEMPLATE_ID_PARAMETER, UUID.fromString(templateId))
             .map { row, _ -> mapRow(row) }
             .one()
+            .timeout(queryTimeout)
             .awaitSingleOrNull()
 
-    override suspend fun create(template: ContentTemplate): ContentTemplate {
+    override suspend fun create(template: ContentTemplate): ContentTemplate = requireNotNull(
+        transaction.executeAndAwait {
+            lockWorkspace(template.workspaceId)
+            val templateCount = countByWorkspace(template.workspaceId)
+            if (templateCount >= ContentTemplateLimits.MAX_TEMPLATES_PER_WORKSPACE) {
+                throw ContentTemplateQuotaExceededException(ContentTemplateLimits.MAX_TEMPLATES_PER_WORKSPACE)
+            }
+            insert(template)
+            template
+        },
+    )
+
+    private suspend fun lockWorkspace(workspaceId: String) {
+        databaseClient.sql("SELECT id FROM workspaces WHERE id = :$WORKSPACE_ID_PARAMETER FOR UPDATE")
+            .bind(WORKSPACE_ID_PARAMETER, UUID.fromString(workspaceId))
+            .map { row, _ -> requireNotNull(row.get("id", UUID::class.java)) }
+            .one()
+            .timeout(queryTimeout)
+            .awaitSingle()
+    }
+
+    private suspend fun countByWorkspace(workspaceId: String): Long = databaseClient.sql(
+        "SELECT COUNT(*) AS count FROM $CONTENT_TEMPLATE_TABLE WHERE workspace_id = :$WORKSPACE_ID_PARAMETER",
+    )
+        .bind(WORKSPACE_ID_PARAMETER, UUID.fromString(workspaceId))
+        .map { row, _ -> requireNotNull(row.get("count", Long::class.javaObjectType)) }
+        .one()
+        .timeout(queryTimeout)
+        .awaitSingle()
+
+    private suspend fun insert(template: ContentTemplate) {
         databaseClient.sql(
             """
             INSERT INTO $CONTENT_TEMPLATE_TABLE (
@@ -59,8 +102,8 @@ class R2dbcContentTemplateRepository(private val databaseClient: DatabaseClient)
             .bind("updatedAt", template.updatedAt)
             .fetch()
             .rowsUpdated()
+            .timeout(queryTimeout)
             .awaitSingle()
-        return template
     }
 
     override suspend fun update(template: ContentTemplate): Boolean {
@@ -84,6 +127,7 @@ class R2dbcContentTemplateRepository(private val databaseClient: DatabaseClient)
             .bind(ID_PARAMETER, UUID.fromString(template.id))
             .fetch()
             .rowsUpdated()
+            .timeout(queryTimeout)
             .awaitSingle()
         return rows > 0
     }
@@ -99,6 +143,7 @@ class R2dbcContentTemplateRepository(private val databaseClient: DatabaseClient)
             .bind(TEMPLATE_ID_PARAMETER, UUID.fromString(templateId))
             .fetch()
             .rowsUpdated()
+            .timeout(queryTimeout)
             .awaitSingle()
         return rows > 0
     }

@@ -21,6 +21,7 @@ type MockContentTemplate = ContentTemplateInput & {
 
 const WORKSPACE_ID = '6325c45c-5fdd-5be5-84c2-54f866dfd70e'
 const TEMPLATE_ID = 'content-template-e2e'
+const CSRF_TOKEN = 'e2e-csrf-token'
 const TEMPLATE_PATH = '/api/publishing/content-templates'
 
 function isContentTemplateInput(value: unknown): value is ContentTemplateInput {
@@ -73,10 +74,18 @@ test('create, update, apply, and delete a reusable content template @integration
   let templates: MockContentTemplate[] = []
   let createdInput: ContentTemplateInput | null = null
   let updatedInput: ContentTemplateInput | null = null
+  let createWasCsrfProtected = false
+  const templateMethods: string[] = []
 
   await page.route('**/api/publishing/content-templates**', async (route) => {
     const { pathname } = new URL(route.request().url())
     const method = route.request().method()
+    templateMethods.push(method)
+
+    if (method !== 'GET' && (await route.request().headerValue('x-csrf-token')) !== CSRF_TOKEN) {
+      await fulfillJson(route, 403, { detail: 'A valid CSRF token is required.' })
+      return
+    }
 
     if (method === 'GET' && pathname === TEMPLATE_PATH) {
       await fulfillJson(route, 200, { templates })
@@ -90,6 +99,7 @@ test('create, update, apply, and delete a reusable content template @integration
         return
       }
       createdInput = input
+      createWasCsrfProtected = (await route.request().headerValue('x-csrf-token')) === CSRF_TOKEN
       const template = createTemplate(input)
       templates = [...templates, template]
       await fulfillJson(route, 201, template)
@@ -131,6 +141,10 @@ test('create, update, apply, and delete a reusable content template @integration
 
   const composer = new ComposeModalPage(page)
   await composer.expectVisible()
+  // Fill the draft before opening the template manager: while its modal
+  // dialog is open, the overlay blocks typing into the composer behind it.
+  await composer.textarea.fill('Existing composer draft')
+  await expect(composer.textarea).toHaveValue('Existing composer draft')
   await page.getByTestId('content-template-open').click()
   const manager = page.getByTestId('content-template-manager')
   await expect(manager).toBeVisible()
@@ -148,9 +162,11 @@ test('create, update, apply, and delete a reusable content template @integration
   await page.getByTestId('content-template-signature').fill(initialTemplate.signature)
   await page.getByTestId('content-template-save').click()
 
+  await expect.poll(() => templateMethods).toContain('POST')
+  await expect.poll(() => createdInput).toEqual(initialTemplate)
+  expect(createWasCsrfProtected).toBe(true)
   const templateItem = page.getByTestId(`content-template-item-${TEMPLATE_ID}`)
   await expect(templateItem).toBeVisible()
-  expect(createdInput).toEqual(initialTemplate)
 
   const updatedTemplate = {
     ...initialTemplate,
@@ -162,18 +178,9 @@ test('create, update, apply, and delete a reusable content template @integration
   await page.getByTestId('content-template-cta').fill(updatedTemplate.callToAction)
   await page.getByTestId('content-template-signature').fill(updatedTemplate.signature)
   await page.getByTestId('content-template-save').click()
+  await expect(manager.locator('form')).toHaveCount(0)
   expect(updatedInput).toEqual(updatedTemplate)
 
-  // The template manager is a modal dialog: while it is open, its overlay
-  // and focus trap block typing into the composer behind it, so filling the
-  // draft raced the dialog and flaked (value stayed empty). Close it to
-  // draft, then reopen it to apply the template.
-  await manager.getByRole('button', { name: 'Close' }).click()
-  await expect(manager).toBeHidden()
-
-  await expect(composer.textarea).toHaveValue('')
-  await composer.textarea.fill('Existing composer draft')
-  await expect(composer.textarea).toHaveValue('Existing composer draft')
   const confirmationKey = 'content-template-confirmation'
   await page.evaluate((key) => {
     window.confirm = (message) => {
@@ -181,8 +188,8 @@ test('create, update, apply, and delete a reusable content template @integration
       return true
     }
   }, confirmationKey)
-  await page.getByTestId('content-template-open').click()
-  await expect(manager).toBeVisible()
+  // The manager is still open after saving, so apply directly: clicking
+  // the toolbar button again would be blocked by the modal overlay.
   await page.getByTestId(`content-template-use-${TEMPLATE_ID}`).click()
   expect(
     await page.evaluate((key) => window.sessionStorage.getItem(key), confirmationKey),
