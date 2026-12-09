@@ -131,6 +131,8 @@ test('create, update, apply, and delete a reusable content template @integration
 
   const composer = new ComposeModalPage(page)
   await composer.expectVisible()
+  await composer.textarea.fill('Existing composer draft')
+  await expect(composer.textarea).toHaveValue('Existing composer draft')
   await page.getByTestId('content-template-open').click()
   const manager = page.getByTestId('content-template-manager')
   await expect(manager).toBeVisible()
@@ -164,9 +166,6 @@ test('create, update, apply, and delete a reusable content template @integration
   await page.getByTestId('content-template-save').click()
   expect(updatedInput).toEqual(updatedTemplate)
 
-  await expect(composer.textarea).toHaveValue('')
-  await composer.textarea.fill('Existing composer draft')
-  await expect(composer.textarea).toHaveValue('Existing composer draft')
   const confirmationKey = 'content-template-confirmation'
   await page.evaluate((key) => {
     window.confirm = (message) => {
