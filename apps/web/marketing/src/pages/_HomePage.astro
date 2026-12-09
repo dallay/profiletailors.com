@@ -2,6 +2,7 @@
 import Layout from '@layouts/Layout.astro'
 import Nav from '@components/Nav.astro'
 import Hero from '@components/Hero.astro'
+import DemoWorkspace from '@components/DemoWorkspace.astro'
 import Scope from '@components/Scope.astro'
 import Features from '@components/Features.astro'
 import ProductShowcase from '@components/ProductShowcase.astro'
@@ -34,6 +35,10 @@ const langLabel = t.nav.langSwitchLabel
     />
 
     <Hero locale={locale} />
+
+    <div class="border-t border-border max-w-5xl mx-auto"></div>
+
+    <DemoWorkspace locale={locale} />
 
     <div class="border-t border-border max-w-5xl mx-auto"></div>
 

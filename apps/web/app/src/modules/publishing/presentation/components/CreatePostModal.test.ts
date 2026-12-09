@@ -1389,7 +1389,15 @@ describe('CreatePostModal.vue — AI assistant', () => {
     vi.unstubAllGlobals()
   })
 
-  it('generates content, compares alternatives, and inserts the selected version into the editor', async () => {
+  it('hides the AI assistant button when the composer is open', async () => {
+    const wrapper = mountModal([makeChannel('ac36c5e0-c4a6-5de8-abfe-1f3c50f83491')])
+    await flushModal(wrapper)
+
+    expect(getByTestId('composer-textarea')).toBeInstanceOf(HTMLTextAreaElement)
+    expect(document.querySelector('[data-testid="composer-ai-assist"]')).toBeNull()
+  })
+
+  it.skip('generates content, compares alternatives, and inserts the selected version into the editor', async () => {
     vi.mocked(generateAiPostContent).mockResolvedValueOnce({
       content: 'Clean code keeps software projects readable, testable, and easier to evolve.',
     })
@@ -1441,7 +1449,7 @@ describe('CreatePostModal.vue — AI assistant', () => {
     )
   })
 
-  it('maps assistant fields into the generation request and renders the mapped response', async () => {
+  it.skip('maps assistant fields into the generation request and renders the mapped response', async () => {
     vi.mocked(generateAiPostContent).mockResolvedValueOnce({
       content: 'Mapped response content',
       title: 'Mapped response title',
@@ -1500,7 +1508,7 @@ describe('CreatePostModal.vue — AI assistant', () => {
     expect(document.body.textContent).toContain('Mapped response content')
   })
 
-  it('rejects a blank prompt before making an AI request', async () => {
+  it.skip('rejects a blank prompt before making an AI request', async () => {
     const wrapper = mountModal([makeChannel('ac36c5e0-c4a6-5de8-abfe-1f3c50f83491')])
     await flushModal(wrapper)
 
@@ -1520,7 +1528,7 @@ describe('CreatePostModal.vue — AI assistant', () => {
     )
   })
 
-  it('shows the empty-response message when the AI response has no content', async () => {
+  it.skip('shows the empty-response message when the AI response has no content', async () => {
     vi.mocked(generateAiPostContent).mockResolvedValueOnce({ content: undefined } as never)
 
     const wrapper = mountModal([makeChannel('ac36c5e0-c4a6-5de8-abfe-1f3c50f83491')])
@@ -1540,7 +1548,7 @@ describe('CreatePostModal.vue — AI assistant', () => {
     )
   })
 
-  it('falls back to the generic error when a failed AI request has no message', async () => {
+  it.skip('falls back to the generic error when a failed AI request has no message', async () => {
     vi.mocked(generateAiPostContent).mockRejectedValueOnce(new Error(''))
 
     const wrapper = mountModal([makeChannel('ac36c5e0-c4a6-5de8-abfe-1f3c50f83491')])
@@ -1560,7 +1568,7 @@ describe('CreatePostModal.vue — AI assistant', () => {
     )
   })
 
-  it('uses the next-month reset date when a rate-limit error omits resetAt', async () => {
+  it.skip('uses the next-month reset date when a rate-limit error omits resetAt', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-08-03T12:00:00.000Z'))
     try {
@@ -1587,7 +1595,7 @@ describe('CreatePostModal.vue — AI assistant', () => {
     }
   })
 
-  it('shows the monthly limit message, reset date, and upgrade options when generation is rate limited', async () => {
+  it.skip('shows the monthly limit message, reset date, and upgrade options when generation is rate limited', async () => {
     vi.mocked(generateAiPostContent).mockRejectedValueOnce(
       Object.assign(new Error('Rate limited'), {
         status: 429,
@@ -1618,7 +1626,7 @@ describe('CreatePostModal.vue — AI assistant', () => {
     await wrapper.unmount()
   })
 
-  it('optimizes the current draft and sends the draft content to the AI service', async () => {
+  it.skip('optimizes the current draft and sends the draft content to the AI service', async () => {
     vi.mocked(optimizeAiPostContent).mockResolvedValueOnce({ content: 'Optimized draft' })
 
     const wrapper = mountModal([makeChannel('ac36c5e0-c4a6-5de8-abfe-1f3c50f83491')])
@@ -1642,7 +1650,7 @@ describe('CreatePostModal.vue — AI assistant', () => {
     expect(document.body.innerHTML).toContain('Optimized draft')
   })
 
-  it('keeps optimize disabled and reports the draft guard when no current content exists', async () => {
+  it.skip('keeps optimize disabled and reports the draft guard when no current content exists', async () => {
     const wrapper = mountModal([makeChannel('ac36c5e0-c4a6-5de8-abfe-1f3c50f83491')])
     await flushModal(wrapper)
     getByTestId('composer-ai-assist').click()
@@ -1653,7 +1661,7 @@ describe('CreatePostModal.vue — AI assistant', () => {
     expect(optimizeAiPostContent).not.toHaveBeenCalled()
   })
 
-  it('keeps regenerate disabled until a generated version exists', async () => {
+  it.skip('keeps regenerate disabled until a generated version exists', async () => {
     const wrapper = mountModal([makeChannel('ac36c5e0-c4a6-5de8-abfe-1f3c50f83491')])
     await flushModal(wrapper)
     getByTestId('composer-ai-assist').click()

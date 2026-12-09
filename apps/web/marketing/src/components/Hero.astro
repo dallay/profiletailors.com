@@ -39,15 +39,29 @@ const showWaitlistForm = WAITLIST_ENABLED
 
       <p
         data-hero-sub
-        class="font-display text-lg text-text-secondary max-w-xl leading-relaxed mb-10"
+        class="font-display text-lg text-text-secondary max-w-xl leading-relaxed mb-4"
       >
         {t.hero.sub}
+      </p>
+
+      <p class="font-mono text-xs uppercase tracking-wider text-text-secondary max-w-xl leading-relaxed mb-4">
+        {t.hero.roadmap}
+      </p>
+
+      <p class="mb-10">
+        <a
+          href="#demo"
+          class="font-display text-sm text-text-display underline underline-offset-4 decoration-border-visible hover:decoration-text-display"
+        >
+          {t.hero.demoLink}
+        </a>
       </p>
 
       {showWaitlistForm ? (
         <div id="waitlist" data-hero-form data-hero-form-active>
           <InteractiveWaitlistForm locale={locale} formId="waitlist-hero" />
           <p class="font-display text-sm text-text-muted mt-4 max-w-md">{t.hero.caveat}</p>
+          <p class="font-display text-sm text-text-muted mt-2 max-w-md">{t.waitlist.waves}</p>
           <noscript>
             <EarlyAccessStatus message={t.hero.status} />
           </noscript>

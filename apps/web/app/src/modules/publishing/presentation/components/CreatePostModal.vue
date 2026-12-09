@@ -69,6 +69,8 @@ import MarkdownToolbar from '@modules/publishing/presentation/components/compose
 import ComposerChannelSelector from './ComposerChannelSelector.vue'
 
 type ComposerScheduleMode = 'now' | 'next' | 'custom'
+
+const AI_ASSISTANT_ENABLED = false
 const COMPOSER_SUPPORTED_MEDIA_TYPES = new Set([
   'image/jpeg',
   'image/png',
@@ -1937,6 +1939,7 @@ async function handleCreateSubmit(
                     <Hash class="size-4" />
                   </button>
                   <button type="button"
+                    v-if="AI_ASSISTANT_ENABLED"
                     @click="handleAiAssist"
                     :disabled="isAiGenerating"
                     class="flex h-10 items-center gap-1 rounded-xl px-2 text-text-secondary transition hover:bg-bg-surface hover:text-text-display"
@@ -1968,7 +1971,7 @@ async function handleCreateSubmit(
                 @change="handleFileSelect"
               >
 
-              <div v-if="isAiPanelOpen" class="mt-4 rounded-[22px] border border-border-visible bg-bg-surface p-4 shadow-lg shadow-black/5">
+              <div v-if="AI_ASSISTANT_ENABLED && isAiPanelOpen" class="mt-4 rounded-[22px] border border-border-visible bg-bg-surface p-4 shadow-lg shadow-black/5">
                 <div class="flex items-start justify-between gap-3">
                   <div class="space-y-1">
                     <p class="font-mono text-[9px] font-bold uppercase tracking-[0.24em] text-text-secondary">

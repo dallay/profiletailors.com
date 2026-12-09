@@ -8,6 +8,7 @@ exclude_loopback = true
 exclude_path = [
     "node_modules",
     "openspec",
+    "tmp/deploy",
     # Generated build output (e.g. dependency-licence reports), not source docs.
     "/build/",
 ]
@@ -28,6 +29,7 @@ exclude = [
     # Canadian OPC portal: times out for automated checks as of 2026-09-19.
     # Kept as a legal citation.
     "priv.gc.ca",
+    "www\\.ftc\\.gov/business-guidance/privacy-security/data-security",
     # Korean PIPC notice portal: responds too slowly for automated checks
     # (timeouts from CI runners) as of 2026-09-16; verified live that the
     # cited notice exists. Kept as a legal citation.

@@ -185,7 +185,7 @@ A pull request enabling a country must link evidence for every item below:
 
 ### Americas
 
-- [US FTC — privacy and security guidance](https://www.ftc.gov/business-guidance/privacy-security)
+- [US FTC — data security guidance for businesses](https://www.ftc.gov/business-guidance/privacy-security/data-security)
 - [California Privacy Protection Agency — laws and regulations](https://cppa.ca.gov/regulations/)
 - [Colorado Attorney General — Colorado Privacy Act](https://coag.gov/resources/colorado-privacy-act/)
 - [Office of the Privacy Commissioner of Canada — privacy guide for businesses](https://www.priv.gc.ca/en/privacy-topics/privacy-laws-in-canada/the-personal-information-protection-and-electronic-documents-act-pipeda/pipeda-compliance-help/guide_org/)
@@ -208,4 +208,4 @@ A pull request enabling a country must link evidence for every item below:
 - [Singapore PDPC — data protection obligations](https://www.pdpc.gov.sg/overview-of-pdpa/the-legislation/personal-data-protection-act/data-protection-obligations)
 - [Hong Kong PCPD — cross-border data transfer guidance](https://www.pcpd.org.hk/english/resources_centre/publications/files/GN_crossborder_e.pdf)
 - [Philippines National Privacy Commission — Data Privacy Act](https://privacy.gov.ph/data-privacy-act/)
-- [Malaysia — Personal Data Protection Act 2010 (Act 709)](https://lom.agc.gov.my/act-detail.php?act=709)
+- [Malaysia — Personal Data Protection Act 2010 (Act 709)](https://www.pdp.gov.my/en/akta/personal-data-protection-act-2010-reprint)

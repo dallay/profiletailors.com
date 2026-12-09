@@ -16,6 +16,36 @@ export const es = {
     status: 'Hace falta JavaScript para unirte a la lista de espera.',
     previewCaption: 'Espacio de planificación de ejemplo. La publicación sigue restringida.',
     caveat: 'La publicación en LinkedIn abre tras la validación.',
+    roadmap:
+      'Hoja de ruta: publicación en LinkedIn tras la validación, luego Threads. Instagram solo cuando Threads funcione.',
+    demoLink: 'Ver un espacio de ejemplo — no se publica nada.',
+  },
+  demo: {
+    title: 'Un espacio de ejemplo, antes de unirte',
+    intro: 'Tres borradores de ejemplo para LinkedIn, tal como se ven en el espacio.',
+    sampleNote: 'Datos de ejemplo — aquí no se publica nada.',
+    viewDraft: 'Ver borrador',
+    hideDraft: 'Ocultar borrador',
+    statusDraft: 'Borrador',
+    statusReady: 'Listo',
+    statusScheduled: 'Programado',
+    posts: [
+      {
+        title: 'Precio sin discurso',
+        hook: 'La mayoría de las propuestas esconden el precio hasta la última diapositiva. Yo lo pongo primero, y este es el motivo.',
+        body: 'La mayoría de las propuestas esconden el precio hasta la última diapositiva.\n\nYo lo pongo primero. Si el precio descarta el proyecto, lo descubrimos en el minuto uno en vez de en la tercera semana.\n\nFiltra clientes que valoran el trabajo, no la negociación.',
+      },
+      {
+        title: 'Notas de cliente, un post',
+        hook: 'Una llamada con un cliente, un post. Las notas ya eran el borrador.',
+        body: 'Una llamada con un cliente, un post.\n\nLas notas ya eran el borrador: la objeción, la solución y el resultado. Solo tuve que quitar la jerga y dejar los números.\n\nSi ya tomas notas, ya tienes el post de la semana que viene.',
+      },
+      {
+        title: 'Resumen semanal',
+        hook: 'Cinco cosas que envié, leí o arreglé esta semana, en un solo lugar.',
+        body: 'Cinco cosas de esta semana:\n\n1. Publiqué la nueva vista de programación.\n2. Arreglé el borrador que perdía sus archivos.\n3. Leí un artículo largo sobre el alcance en LinkedIn, merece la pena.\n4. Dije que no a un proyecto que no encajaba.\n5. Reservé los posts de la semana que viene el lunes, no el viernes.\n\nLas semanas pequeñas se acumulan.',
+      },
+    ],
   },
   features: {
     title: 'Un espacio que se lee de un vistazo',
@@ -324,6 +354,8 @@ export const es = {
     errorGeneric: 'No se pudo registrar. Inténtalo de nuevo.',
     success: 'Estás en la lista.',
     successNext: 'Te escribiremos cuando abra una oleada.',
+    waves:
+      'El acceso anticipado abre por oleadas. Cada oleada incluye la planificación en LinkedIn y, una vez validada, la publicación en LinkedIn. Cuando abra una oleada, te escribimos — ese correo es tu siguiente paso.',
     shareLabel: 'Comparte la lista',
     shareTitle: 'Lista de espera de Profile Tailors',
     shareCopied: 'Enlace copiado',

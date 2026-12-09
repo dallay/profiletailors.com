@@ -16,6 +16,36 @@ export const en = {
     status: 'JavaScript is required to join the waitlist.',
     previewCaption: 'Sample planning workspace. Publishing is still gated.',
     caveat: 'Publishing to LinkedIn opens after validation.',
+    roadmap:
+      'Roadmap: LinkedIn publishing once validated, then Threads. Instagram only after Threads works.',
+    demoLink: 'See a sample workspace — nothing is published.',
+  },
+  demo: {
+    title: 'A sample workspace, before you join',
+    intro: 'Three example LinkedIn drafts, shown as they look in the workspace.',
+    sampleNote: 'Sample data — nothing here is published.',
+    viewDraft: 'View draft',
+    hideDraft: 'Hide draft',
+    statusDraft: 'Draft',
+    statusReady: 'Ready',
+    statusScheduled: 'Scheduled',
+    posts: [
+      {
+        title: 'Pricing without the pitch',
+        hook: 'Most proposals hide the price until the last slide. I put it first — here is why.',
+        body: 'Most proposals hide the price until the last slide.\n\nI put it first. If the price rules the project out, we both find out in minute one instead of week three.\n\nIt filters for clients who value the work, not the negotiation.',
+      },
+      {
+        title: 'Client notes, one post',
+        hook: 'One client call, one post. The notes were already the draft.',
+        body: 'One client call, one post.\n\nThe notes were already the draft: the objection, the workaround, the result. I only had to cut the jargon and keep the numbers.\n\nIf you take notes anyway, you already have next week’s post.',
+      },
+      {
+        title: 'Weekly roundup',
+        hook: 'Five things I shipped, read, or fixed this week — in one place.',
+        body: 'Five things from this week:\n\n1. Shipped the new scheduling view.\n2. Fixed the draft that kept losing its media.\n3. Read one long piece on LinkedIn reach — worth your time.\n4. Said no to a project that did not fit.\n5. Booked next week’s posts on Monday, not Friday.\n\nSmall weeks compound.',
+      },
+    ],
   },
   features: {
     title: 'A workspace you can scan',
@@ -324,6 +354,8 @@ export const en = {
     errorGeneric: 'Could not register you. Please try again.',
     success: "You're on the list.",
     successNext: 'We will write when a wave opens.',
+    waves:
+      'Early access opens in waves. Each wave includes LinkedIn planning, and LinkedIn publishing once it is validated. When a wave opens, we email you — that email is your next step.',
     shareLabel: 'Share the waitlist',
     shareTitle: 'Profile Tailors waitlist',
     shareCopied: 'Link copied',
