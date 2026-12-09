@@ -4,7 +4,7 @@
 
 ![Profile Tailors Logo](shared/assets/og.svg)
 
-**Schedule smarter. Post everywhere.**
+**Plan LinkedIn with intent. Publish when it is ready.**
 
 Monorepo for the Profile Tailors social media management platform (marketing, dashboard, backend,
 shared modules, and infrastructure).

@@ -1,0 +1,70 @@
+---
+import type { Locale } from '@i18n/utils'
+import { useTranslations } from '@i18n/utils'
+
+interface Props {
+  locale: Locale
+}
+
+const { locale } = Astro.props
+const t = useTranslations(locale)
+const demo = t.demo
+const statuses = [demo.statusDraft, demo.statusReady, demo.statusScheduled]
+---
+
+<section id="demo" class="px-6 py-24 max-w-5xl mx-auto">
+  <div data-animate-scroll class="max-w-2xl mb-10">
+    <h2 class="font-display text-3xl sm:text-4xl font-medium text-text-display tracking-tight mb-4">
+      {demo.title}
+    </h2>
+    <p class="font-display text-lg text-text-secondary leading-relaxed mb-3">
+      {demo.intro}
+    </p>
+    <p class="font-mono text-xs uppercase tracking-wider text-text-secondary">
+      {demo.sampleNote}
+    </p>
+  </div>
+
+  <div class="grid gap-4 md:grid-cols-3">
+    {demo.posts.map((post, i) => (
+      <article class="flex flex-col border border-border-visible bg-bg-surface rounded-lg p-5">
+        <div class="flex items-center justify-between mb-3">
+          <span class="font-mono text-[10px] uppercase tracking-[0.08em] text-text-secondary">LinkedIn</span>
+          <span class="font-mono text-[10px] uppercase tracking-[0.08em] text-text-muted">{statuses[i] ?? demo.statusDraft}</span>
+        </div>
+        <h3 class="font-display text-lg font-medium text-text-display leading-snug mb-2">{post.title}</h3>
+        <p class="font-display text-sm text-text-secondary leading-relaxed mb-4">{post.hook}</p>
+        <div class="mt-auto">
+          <button
+            type="button"
+            data-demo-toggle
+            data-view-label={demo.viewDraft}
+            data-hide-label={demo.hideDraft}
+            aria-expanded="false"
+            class="rounded-full border border-border-visible px-3 py-1.5 font-mono text-[10px] uppercase tracking-wide text-text-secondary transition hover:text-text-display"
+          >
+            {demo.viewDraft}
+          </button>
+          <div data-demo-draft hidden class="mt-4 border-t border-border pt-4">
+            <p class="whitespace-pre-line font-display text-sm text-text-body leading-relaxed">{post.body}</p>
+          </div>
+        </div>
+      </article>
+    ))}
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-demo-toggle]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const draft = button.closest('article')?.querySelector('[data-demo-draft]')
+      if (!(draft instanceof HTMLElement)) return
+      const willShow = draft.hasAttribute('hidden')
+      draft.toggleAttribute('hidden', !willShow)
+      button.setAttribute('aria-expanded', String(willShow))
+      button.textContent = willShow
+        ? (button.dataset.hideLabel ?? '')
+        : (button.dataset.viewLabel ?? '')
+    })
+  })
+</script>

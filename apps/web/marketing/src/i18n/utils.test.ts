@@ -242,7 +242,6 @@ describe('i18n utils', () => {
         es: { hero: tEs.hero, features: tEs.features, meta: tEs.meta },
       });
       const unsupportedClaims = [
-        'Instagram',
         'Twitter/X',
         'Facebook',
         '847',
@@ -254,6 +253,12 @@ describe('i18n utils', () => {
       for (const claim of unsupportedClaims) {
         expect(marketingCopy).not.toContain(claim);
       }
+      // Instagram may only appear in the roadmap line, which defers it
+      // until after Threads works — never as available support.
+      expect(tEn.hero.roadmap).toContain('Instagram only after Threads works');
+      expect(tEs.hero.roadmap).toContain('Instagram solo cuando Threads funcione');
+      const instagramMentions = marketingCopy.split('Instagram').length - 1;
+      expect(instagramMentions).toBe(2); // one per locale, both in the roadmap line
       expect(tEn.hero.status).toContain('JavaScript is required');
       expect(tEs.hero.status).toContain('Hace falta JavaScript');
       expect(tEn.meta.description.length).toBeGreaterThanOrEqual(120);

@@ -156,10 +156,11 @@ graph TB
 
 Profile Tailors enables teams to:
 
-1. **Schedule smarter** — Plan and schedule content across multiple platforms from a single
-  interface
-2. **Post everywhere** — Publish to Twitter, LinkedIn, Instagram, Facebook, and TikTok
-  simultaneously
+1. **Plan LinkedIn with intent** — Plan and schedule LinkedIn content from a single
+  interface, and publish only once the LinkedIn integration is validated
+2. **Expand only after validation** — Other networks (Threads next, then Instagram
+  once Threads works) are added only after publishing is proven on the
+  previous network, never all at once
 3. **Analyze performance** — Track engagement metrics and optimize content strategy
 4. **Collaborate effectively** — Coordinate team workflows with roles, permissions, and approval
   flows

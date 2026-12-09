@@ -55,7 +55,7 @@ legal/operational authorization to enable production collection.
 ## Brand Commitments
 
 - Name: "Profile Tailors"
-- Tagline (future): "Schedule smarter. Post everywhere." Current marketing offer is LinkedIn-first.
+- Tagline: "Plan LinkedIn with intent. Publish when it is ready." Current marketing offer is LinkedIn-first.
 - Aesthetic: `Undecided`; the former visual system is retained only as a legacy reference in
   `.agents/DESIGN.md`
 - Tone: Honest, restrained, not promotional. Copy does not oversell.
