@@ -43,6 +43,7 @@ Not a generic social media dashboard. Profile Tailors is a workspace for deliber
 
 - Dashboard home: welcome, quick-create post, pipeline overview
 - Scheduler: calendar (week/day/month) + list view; create, edit, delete, reorder posts
+- Publishing composer: create, list, edit, delete, and reuse content templates shared within the active workspace. Templates allow `name` up to 100 characters, `bodyText` up to 10,000, and `callToAction` and `signature` up to 1,000 each; a workspace can save up to 100 templates. Applying a template replaces only base post text, after confirmation when that text is non-empty; channel-specific variants and other composer state remain unchanged.
 - Analytics: publication performance metrics (planned — surface exists, data connection TBD)
 - Media Library: upload, browse, organise uploaded assets
 - Ideas: capture and organise content ideas (planned — surface exists)

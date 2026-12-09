@@ -23,31 +23,31 @@ class R2dbcWorkspaceProvisioningService(private val databaseClient: DatabaseClie
         displayName: String,
     ): WorkspaceProvisioningService.ProvisionedWorkspace {
         val workspaceName = "${displayName.trim().takeIf { it.isNotEmpty() } ?: "My"}'s Workspace"
-        return insertWorkspace(principalId, workspaceName)
-    }
-
-    override suspend fun create(principalId: String, name: String): CreatedWorkspace {
-        val provisioned = insertWorkspace(principalId, name.trim())
-        return CreatedWorkspace(
-            workspaceId = provisioned.workspaceId,
-            name = provisioned.name,
-            membershipStatus = provisioned.membershipStatus,
+        val created = insertWorkspace(principalId, PrincipalType.USER, workspaceName)
+        return WorkspaceProvisioningService.ProvisionedWorkspace(
+            workspaceId = created.workspaceId,
+            name = created.name,
+            membershipStatus = created.membershipStatus,
         )
     }
 
+    override suspend fun create(principalId: String, principalType: PrincipalType, name: String): CreatedWorkspace =
+        insertWorkspace(principalId, principalType, name.trim())
+
     private suspend fun insertWorkspace(
         principalId: String,
+        principalType: PrincipalType,
         workspaceName: String,
-    ): WorkspaceProvisioningService.ProvisionedWorkspace {
+    ): CreatedWorkspace {
         val workspaceId = UUID.randomUUID()
         val ownerPrincipalId = UUID.fromString(principalId)
         val now = clock.instant()
 
         insertWorkspaceRow(workspaceId, workspaceName, now)
-        insertOwnershipRow(workspaceId, ownerPrincipalId, now)
-        insertOwnerMembership(workspaceId, ownerPrincipalId, now)
+        insertOwnershipRow(workspaceId, ownerPrincipalId, principalType, now)
+        insertOwnerMembership(workspaceId, ownerPrincipalId, principalType, now)
 
-        return WorkspaceProvisioningService.ProvisionedWorkspace(
+        return CreatedWorkspace(
             workspaceId = workspaceId.toString(),
             name = workspaceName,
             membershipStatus = WorkspaceMembershipStatus.ACTIVE,
@@ -70,7 +70,12 @@ class R2dbcWorkspaceProvisioningService(private val databaseClient: DatabaseClie
             .awaitSingle()
     }
 
-    private suspend fun insertOwnershipRow(workspaceId: UUID, ownerPrincipalId: UUID, now: Instant) {
+    private suspend fun insertOwnershipRow(
+        workspaceId: UUID,
+        ownerPrincipalId: UUID,
+        principalType: PrincipalType,
+        now: Instant,
+    ) {
         databaseClient.sql(
             """
             INSERT INTO workspace_ownerships (workspace_id, owner_principal_id, owner_principal_type, created_by, created_at)
@@ -79,7 +84,7 @@ class R2dbcWorkspaceProvisioningService(private val databaseClient: DatabaseClie
         )
             .bind("workspaceId", workspaceId)
             .bind("ownerPrincipalId", ownerPrincipalId)
-            .bind("ownerPrincipalType", PrincipalType.USER.name)
+            .bind("ownerPrincipalType", principalType.name)
             .bind("createdBy", ownerPrincipalId)
             .bind("createdAt", now)
             .fetch()
@@ -87,7 +92,12 @@ class R2dbcWorkspaceProvisioningService(private val databaseClient: DatabaseClie
             .awaitSingle()
     }
 
-    private suspend fun insertOwnerMembership(workspaceId: UUID, ownerPrincipalId: UUID, now: Instant) {
+    private suspend fun insertOwnerMembership(
+        workspaceId: UUID,
+        ownerPrincipalId: UUID,
+        principalType: PrincipalType,
+        now: Instant,
+    ) {
         val membershipId = UUID.randomUUID()
         databaseClient.sql(
             """
@@ -98,7 +108,7 @@ class R2dbcWorkspaceProvisioningService(private val databaseClient: DatabaseClie
             .bind("id", membershipId)
             .bind("workspaceId", workspaceId)
             .bind("principalId", ownerPrincipalId)
-            .bind("principalType", PrincipalType.USER.name)
+            .bind("principalType", principalType.name)
             .bind("status", WorkspaceMembershipStatus.ACTIVE.name)
             .bind("createdAt", now)
             .fetch()

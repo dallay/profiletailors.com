@@ -1,0 +1,53 @@
+databaseChangeLog:
+  - changeSet:
+      id: publishing-003-convert-content-template-identifiers-to-uuid
+      author: yacosta738
+      preConditions:
+        - onFail: CONTINUE
+        - sqlCheck:
+            expectedResult: uuid
+            sql: "SELECT udt_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'workspaces' AND column_name = 'id'"
+      changes:
+        - sql:
+            sql: ALTER TABLE publishing_content_templates ALTER COLUMN id TYPE uuid USING id::uuid, ALTER COLUMN workspace_id TYPE uuid USING workspace_id::uuid
+  - changeSet:
+      id: publishing-003-index-content-templates-by-workspace
+      author: yacosta738
+      changes:
+        - createIndex:
+            tableName: publishing_content_templates
+            indexName: idx_publishing_content_templates_workspace
+            columns:
+              - column:
+                  name: workspace_id
+  - changeSet:
+      id: publishing-003-add-content-template-workspace-fk-varchar
+      author: yacosta738
+      preConditions:
+        - onFail: MARK_RAN
+        - sqlCheck:
+            expectedResult: varchar
+            sql: "SELECT udt_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'workspaces' AND column_name = 'id'"
+      changes:
+        - addForeignKeyConstraint:
+            baseTableName: publishing_content_templates
+            baseColumnNames: workspace_id
+            constraintName: fk_publishing_content_templates_workspace
+            referencedTableName: workspaces
+            referencedColumnNames: id
+  - changeSet:
+      id: publishing-003-add-content-template-workspace-fk-uuid
+      author: yacosta738
+      context: "@uuid-native-identifiers"
+      preConditions:
+        - onFail: CONTINUE
+        - sqlCheck:
+            expectedResult: uuid
+            sql: "SELECT udt_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'workspaces' AND column_name = 'id'"
+      changes:
+        - addForeignKeyConstraint:
+            baseTableName: publishing_content_templates
+            baseColumnNames: workspace_id
+            constraintName: fk_publishing_content_templates_workspace
+            referencedTableName: workspaces
+            referencedColumnNames: id

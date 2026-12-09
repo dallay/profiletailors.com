@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from '@lucide/vue'
 import {
@@ -53,16 +53,20 @@ function closeModal() {
   emit('update:open', false)
 }
 
-function submit() {
+async function showNameValidationError(message: string) {
+  validationError.value = message
+  await nextTick()
+  inputRef.value?.focus()
+}
+
+async function submit() {
   const trimmed = nameInput.value.trim()
   if (!trimmed) {
-    validationError.value = t('workspace.workspaceNameRequired')
-    inputRef.value?.focus()
+    await showNameValidationError(t('workspace.workspaceNameRequired'))
     return
   }
   if (trimmed.length > MAX_WORKSPACE_NAME_LENGTH) {
-    validationError.value = t('workspace.workspaceNameTooLong')
-    inputRef.value?.focus()
+    await showNameValidationError(t('workspace.workspaceNameTooLong'))
     return
   }
   validationError.value = null
@@ -116,6 +120,7 @@ function submit() {
             :aria-invalid="displayedError ? 'true' : undefined"
             :aria-describedby="displayedError ? ERROR_ID : undefined"
             data-testid="create-workspace-name-input"
+            @input="validationError = null"
             class="w-full rounded-xl border border-border-visible bg-bg-primary px-3 py-2 text-sm text-text-display placeholder:text-text-secondary/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-display"
           >
         </div>

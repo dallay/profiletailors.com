@@ -18,7 +18,6 @@ import {
   getBffSession,
   logoutBffSession,
   buildBffLoginUrl,
-  createWorkspace,
   fetchWorkspaces,
   type AuthTokens,
   type CurrentUserProfile,
@@ -527,6 +526,60 @@ describe('createApiFetch', () => {
     const result = await apiFetch('/api/posts/1')
 
     expect(result).toEqual({ id: '9c49a19d-1574-5e8c-9196-48c9bba55351', text: 'Hello' })
+  })
+
+  it('fetches and sends a CSRF token for unsafe raw requests', async () => {
+    mockImportMetaEnv({ VITE_API_BASE_URL: '' })
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ token: 'csrf-proof' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'created' }), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'updated' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const apiFetchRaw = createApiFetch({
+      getToken: () => 'access-token',
+      onRefresh: async () => null,
+      onUnauthenticated: vi.fn(),
+    }).raw
+
+    await apiFetchRaw('/api/templates', { method: 'POST' })
+    await apiFetchRaw('/api/templates/template-1', { method: 'PATCH' })
+    await apiFetchRaw('/api/templates/template-1', { method: 'DELETE' })
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/auth/csrf',
+      expect.objectContaining({ credentials: 'include' }),
+    )
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      '/api/templates',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ 'X-CSRF-TOKEN': 'csrf-proof' }),
+      }),
+    )
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      '/api/templates/template-1',
+      expect.objectContaining({
+        method: 'PATCH',
+        headers: expect.objectContaining({ 'X-CSRF-TOKEN': 'csrf-proof' }),
+      }),
+    )
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      4,
+      '/api/templates/template-1',
+      expect.objectContaining({
+        method: 'DELETE',
+        headers: expect.objectContaining({ 'X-CSRF-TOKEN': 'csrf-proof' }),
+      }),
+    )
+    await logoutBffSession()
   })
 
   it('includes batch target outcomes in errors from all-failed responses', async () => {
@@ -1283,8 +1336,8 @@ describe('fetchWorkspaces', () => {
 
 describe('createWorkspace', () => {
   it('acquires a CSRF token and posts to /api/tenancy/workspaces with X-CSRF-TOKEN', async () => {
-    mockFetch(new Response(null, { status: 204 }))
-    await logoutBffSession().catch(() => undefined)
+    vi.resetModules()
+    const { createWorkspace } = await import('./auth-api')
 
     const created = {
       workspaceId: 'e6ff7f1f-08ce-47e7-b6bd-6af25a207d05',
@@ -1326,6 +1379,20 @@ describe('createWorkspace', () => {
       }),
     )
     expect(fetchHeaders(fetchMock, 1)['X-CSRF-TOKEN']).toBe('csrf-tok-123')
+  })
+
+  it('uses bearer authentication without starting a BFF session', async () => {
+    vi.resetModules()
+    const { createWorkspace } = await import('./auth-api')
+    const created = { workspaceId: 'ws-created', name: 'Team', role: 'OWNER', icon: null }
+    const fetchMock = mockFetch(new Response(JSON.stringify(created), { status: 201 }))
+
+    await expect(createWorkspace('Team', 'bearer-token')).resolves.toEqual(created)
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls[0]?.[0]).toMatch(/\/api\/tenancy\/workspaces$/)
+    expect(fetchHeaders(fetchMock).Authorization).toBe('Bearer bearer-token')
+    expect(fetchHeaders(fetchMock)['X-CSRF-TOKEN']).toBeUndefined()
   })
 })
 

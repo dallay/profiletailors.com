@@ -24,6 +24,7 @@ import {
   PROVIDER_ACTIONS,
   type ProviderCatalogItem,
 } from '@shared/lib/provider-presentation'
+import type { ApiError } from '@modules/auth/infrastructure/auth-api'
 import { useAuthStore } from '@modules/auth/infrastructure/auth.store'
 import { useSettingsStore } from '@modules/settings/infrastructure/settings.store'
 import { useWorkspaceStore } from '@modules/workspace/infrastructure/workspace.store'
@@ -56,9 +57,9 @@ const publishingStore = usePublishingStore()
 const showCookieSettings = ref(false)
 const showChangelogModal = ref(false)
 const showCreateWorkspaceModal = ref(false)
+const workspaceSwitcherTrigger = shallowRef<HTMLElement | null>(null)
 const isCreatingWorkspace = ref(false)
 const createWorkspaceError = ref<string | null>(null)
-const sidebarHeaderRef = ref<InstanceType<typeof SidebarHeaderSection> | null>(null)
 const changelog = useChangelog()
 const router = useRouter()
 const route = useRoute()
@@ -200,21 +201,18 @@ function selectWorkspace(ws: { workspaceId: string }) {
   workspace.setActiveWorkspaceId(ws.workspaceId)
 }
 
-function openCreateWorkspaceModal() {
+function openCreateWorkspaceModal(trigger: HTMLElement | null) {
+  workspaceSwitcherTrigger.value = trigger
   createWorkspaceError.value = null
   showCreateWorkspaceModal.value = true
 }
 
-function handleCreateWorkspaceCloseFocus(event: Event) {
-  event.preventDefault()
-  sidebarHeaderRef.value?.focusTrigger()
-}
+function restoreWorkspaceSwitcherFocus(event: Event) {
+  const trigger = workspaceSwitcherTrigger.value
+  if (!trigger?.isConnected) return
 
-function mapCreateWorkspaceError(err: unknown): string {
-  if (err && typeof err === 'object' && 'status' in err && err.status === 400) {
-    return t('workspace.workspaceNameRequired')
-  }
-  return t('workspace.createFailed')
+  event.preventDefault()
+  trigger.focus()
 }
 
 async function handleCreateWorkspace(name: string) {
@@ -225,7 +223,12 @@ async function handleCreateWorkspace(name: string) {
     showCreateWorkspaceModal.value = false
     toast.success(t('workspace.createSuccess'))
   } catch (err) {
-    createWorkspaceError.value = mapCreateWorkspaceError(err)
+    const apiError = err as ApiError | null
+    createWorkspaceError.value = t(
+      apiError?.errorCategory === 'VALIDATION'
+        ? 'workspace.createInvalidName'
+        : 'workspace.createFailed',
+    )
   } finally {
     isCreatingWorkspace.value = false
   }
@@ -329,7 +332,6 @@ onBeforeUnmount(() => {
   >
     <template #header>
       <SidebarHeaderSection
-        ref="sidebarHeaderRef"
         :active-workspace="workspace.activeWorkspace"
         :options="workspace.workspaces"
         :is-loading="workspace.isLoadingWorkspaces"
@@ -502,8 +504,8 @@ onBeforeUnmount(() => {
           v-model:open="showCreateWorkspaceModal"
           :is-creating="isCreatingWorkspace"
           :error-message="createWorkspaceError"
+          @close-auto-focus="restoreWorkspaceSwitcherFocus"
           @create="handleCreateWorkspace"
-          @close-auto-focus="handleCreateWorkspaceCloseFocus"
         />
         <ChangelogModal
           v-model:open="showChangelogModal"

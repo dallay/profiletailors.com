@@ -20,5 +20,6 @@ export default {
   create: 'Create workspace',
   creating: 'Creating...',
   createSuccess: 'Workspace created successfully.',
+  createInvalidName: 'Enter a workspace name between 1 and 255 characters.',
   createFailed: 'Unable to create workspace.',
 }

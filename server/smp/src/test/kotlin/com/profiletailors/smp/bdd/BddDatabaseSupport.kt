@@ -1259,6 +1259,7 @@ class BddDatabaseSupport(
         "DELETE FROM ideas",
         "DELETE FROM idea_board_configs",
         // Publishing
+        "DELETE FROM publishing_content_templates",
         "DELETE FROM recurring_schedules",
         "DELETE FROM publication_asset_links",
         "DELETE FROM delivery_attempts",

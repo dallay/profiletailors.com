@@ -4,7 +4,7 @@ import {
   type WorkspaceSummary,
   createWorkspace as apiCreateWorkspace,
   fetchWorkspaces,
-} from '@modules/auth/infrastructure/auth-api'
+} from '@modules/auth'
 
 const STORAGE_KEY = 'pt_active_workspace_id'
 const NAME_STORAGE_KEY = 'pt_active_workspace_name'
@@ -25,6 +25,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const workspaces = ref<WorkspaceSummary[]>([])
   const isLoadingWorkspaces = ref(false)
   let loadGeneration = 0
+  let createdDuringLoad: WorkspaceSummary[] = []
 
   const activeWorkspaceId = computed(() => selectedWorkspaceId.value)
 
@@ -71,18 +72,25 @@ export const useWorkspaceStore = defineStore('workspace', () => {
    */
   async function loadWorkspaces(token?: string | null) {
     const generation = ++loadGeneration
+    createdDuringLoad = []
     isLoadingWorkspaces.value = true
     try {
       const list = await fetchWorkspaces(token)
       if (generation !== loadGeneration) return
-      workspaces.value = list
+      const fetchedIds = new Set(list.map((ws) => ws.workspaceId))
+      const reconciled = [
+        ...list,
+        ...createdDuringLoad.filter((ws) => !fetchedIds.has(ws.workspaceId)),
+      ]
+      createdDuringLoad = []
+      workspaces.value = reconciled
 
       // Auto-select if nothing selected yet, or if the selected one is no longer in the list
       if (
         !selectedWorkspaceId.value ||
-        !list.some((ws) => ws.workspaceId === selectedWorkspaceId.value)
+        !reconciled.some((ws) => ws.workspaceId === selectedWorkspaceId.value)
       ) {
-        const [first] = list
+        const [first] = reconciled
         if (first) {
           setActiveWorkspaceId(first.workspaceId)
         } else {
@@ -92,7 +100,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
         }
       } else {
         // Sync name from list for the current selection
-        const match = list.find((ws) => ws.workspaceId === selectedWorkspaceId.value)
+        const match = reconciled.find((ws) => ws.workspaceId === selectedWorkspaceId.value)
         setWorkspaceName(match?.name ?? null)
       }
     } catch (error) {
@@ -106,7 +114,12 @@ export const useWorkspaceStore = defineStore('workspace', () => {
 
   async function createWorkspace(name: string, token?: string | null): Promise<WorkspaceSummary> {
     const created = await apiCreateWorkspace(name, token)
-    loadGeneration++
+    if (isLoadingWorkspaces.value) {
+      createdDuringLoad = [
+        ...createdDuringLoad.filter((ws) => ws.workspaceId !== created.workspaceId),
+        created,
+      ]
+    }
     workspaces.value = [
       ...workspaces.value.filter((ws) => ws.workspaceId !== created.workspaceId),
       created,
@@ -119,6 +132,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     selectedWorkspaceId.value = null
     workspaceName.value = null
     workspaces.value = []
+    createdDuringLoad = []
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(STORAGE_KEY)
       localStorage.removeItem(NAME_STORAGE_KEY)

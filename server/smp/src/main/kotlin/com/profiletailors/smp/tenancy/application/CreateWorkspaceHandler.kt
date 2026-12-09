@@ -25,7 +25,7 @@ internal class CreateWorkspaceHandler(
         require(trimmedName.length <= MAX_NAME_LENGTH) { "Workspace name cannot exceed $MAX_NAME_LENGTH characters." }
 
         val created = transactionRunner.runAtomically {
-            workspaceCreator.create(principalContext.principalId, trimmedName)
+            workspaceCreator.create(principalContext.principalId, principalContext.principalType, trimmedName)
         }
 
         return WorkspaceSummary(

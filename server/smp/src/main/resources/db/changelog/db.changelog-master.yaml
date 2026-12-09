@@ -185,6 +185,10 @@ databaseChangeLog:
       file: db/changelog/platform-admin/007-add-invitation-target.yaml
   - include:
       file: db/changelog/platform-admin/007-add-metadata-to-platform-admin-audit-events.yaml
+  - include:
+      file: db/changelog/publishing/001-create-content-templates.yaml
+  - include:
+      file: db/changelog/publishing/002-prepare-content-templates-uuid.yaml
   # ── Dev seed data (context: dev only) ──────────────────────────
   - include:
       file: db/changelog/dev/001-seed-test-data.yaml
@@ -195,6 +199,8 @@ databaseChangeLog:
       file: db/changelog/qa/001-seed-test-data.yaml
   - include:
       file: db/changelog/uuid-native-identifiers/001-uuid-native-identifiers.yaml
+  - include:
+      file: db/changelog/publishing/003-finalize-content-templates.yaml
   - include:
       file: db/changelog/governance/008-platform-consent-scope.yaml
   - include:

@@ -42,6 +42,7 @@ export type ApiError = {
   status?: number
   code?: string
   errorCode?: string
+  errorCategory?: string
   resetAt?: string
   upgradeOptions?: string[]
   results?: Array<{
@@ -168,6 +169,7 @@ async function requestRaw(
       {
         code: payload?.code,
         errorCode: payload?.errorCode,
+        errorCategory: payload?.errorCategory,
         results: payload?.results,
         resetAt: payload?.resetAt,
         upgradeOptions: payload?.upgradeOptions,
@@ -341,7 +343,7 @@ export async function createWorkspace(
       body: JSON.stringify({ name: validatedName }),
     },
     token,
-    true,
+    !token,
   )
 }
 

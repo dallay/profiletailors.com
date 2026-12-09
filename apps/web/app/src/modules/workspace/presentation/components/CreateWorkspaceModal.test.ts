@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
 import CreateWorkspaceModal from './CreateWorkspaceModal.vue'
 
@@ -46,6 +47,7 @@ describe('CreateWorkspaceModal', () => {
     })
 
     await wrapper.find('form').trigger('submit')
+    await nextTick()
 
     const input = wrapper.find('[data-testid="create-workspace-name-input"]')
     const alert = wrapper.find('[role="alert"]')
@@ -91,6 +93,7 @@ describe('CreateWorkspaceModal', () => {
     const input = wrapper.find('[data-testid="create-workspace-name-input"]')
     await input.setValue('a'.repeat(256))
     await wrapper.find('form').trigger('submit')
+    await nextTick()
 
     expect(wrapper.find('[role="alert"]').text()).toBe('workspace.workspaceNameTooLong')
     expect(document.activeElement).toBe(input.element)

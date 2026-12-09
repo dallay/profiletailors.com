@@ -11,10 +11,14 @@ import com.profiletailors.smp.authorization.domain.AuthorizationDecision
 import com.profiletailors.smp.governance.application.WorkspaceAuditEventsResponse
 import com.profiletailors.smp.governance.domain.AuditEventPage
 import com.profiletailors.smp.integration.support.CapturingAuditHook
+import com.profiletailors.smp.tenancy.application.CreateWorkspaceCommand
 import com.profiletailors.smp.tenancy.application.TransferWorkspaceOwnershipCommand
 import com.profiletailors.smp.tenancy.application.UpdateWorkspaceMembershipStatusCommand
 import com.profiletailors.smp.tenancy.application.WorkspaceMembershipStatusResult
 import com.profiletailors.smp.tenancy.application.WorkspaceOwnershipResult
+import com.profiletailors.smp.tenancy.application.WorkspaceSummary
+import com.profiletailors.smp.tenancy.infrastructure.http.CreateWorkspaceRequest
+import com.profiletailors.smp.tenancy.infrastructure.http.WorkspaceController
 import com.profiletailors.smp.tenancy.infrastructure.http.WorkspaceMembershipController
 import com.profiletailors.smp.tenancy.infrastructure.http.WorkspaceMembershipStatusRequest
 import com.profiletailors.smp.tenancy.infrastructure.http.WorkspaceOwnerRequest
@@ -24,6 +28,8 @@ import io.cucumber.java.en.And
 import io.cucumber.java.en.Given
 import io.cucumber.java.en.Then
 import io.cucumber.java.en.When
+import io.mockk.coEvery
+import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -57,6 +63,7 @@ class AuthorizationBddSteps {
     private var latestAuditEventsResponse: WorkspaceAuditEventsResponse? = null
     private var latestOwnershipResponse: WorkspaceOwnershipResult? = null
     private var latestMembershipStatusResponse: WorkspaceMembershipStatusResult? = null
+    private var latestCreatedWorkspaceResponse: WorkspaceSummary? = null
     private var pendingRegistrationEmail: String? = null
     private var pendingRegistrationResult: EntityExchangeResult<ByteArray>? = null
 
@@ -69,6 +76,7 @@ class AuthorizationBddSteps {
         latestAuditEventsResponse = null
         latestOwnershipResponse = null
         latestMembershipStatusResponse = null
+        latestCreatedWorkspaceResponse = null
         pendingRegistrationEmail = null
         pendingRegistrationResult = null
         recordingEmailSender.reset()
@@ -772,6 +780,42 @@ class AuthorizationBddSteps {
     @And("the membership status response workspaceId should be {string}")
     fun andTheMembershipStatusResponseWorkspaceIdShouldBe(workspaceId: String) {
         assertEquals(workspaceId, requireNotNull(latestMembershipStatusResponse).workspaceId)
+    }
+
+    @Given("a stubbed workspace creation response is configured")
+    fun givenStubbedWorkspaceCreationResponseIsConfigured() {
+        latestCreatedWorkspaceResponse = WorkspaceSummary(
+            workspaceId = BddDatabaseSupport.WORKSPACE_ID,
+            name = "Growth Team",
+            role = "OWNER",
+            icon = null,
+        )
+    }
+
+    @When("the client creates a workspace named {string}")
+    fun whenTheClientCreatesAWorkspaceNamed(name: String) = runBlocking {
+        val expectedResponse =
+            requireNotNull(latestCreatedWorkspaceResponse) { "Expected a stubbed workspace creation response" }
+        val mediator = mockk<Mediator>()
+        coEvery { mediator.send(CreateWorkspaceCommand(name = name)) } returns expectedResponse
+        val entity = WorkspaceController(mediator).createWorkspace(CreateWorkspaceRequest(name))
+        latestCreatedWorkspaceResponse = entity.body
+        latestStatusCode = entity.statusCode.value()
+    }
+
+    @And("the created workspace response workspaceId should be {string}")
+    fun andTheCreatedWorkspaceResponseWorkspaceIdShouldBe(workspaceId: String) {
+        assertEquals(workspaceId, requireNotNull(latestCreatedWorkspaceResponse).workspaceId)
+    }
+
+    @And("the created workspace response name should be {string}")
+    fun andTheCreatedWorkspaceResponseNameShouldBe(name: String) {
+        assertEquals(name, requireNotNull(latestCreatedWorkspaceResponse).name)
+    }
+
+    @And("the created workspace response role should be {string}")
+    fun andTheCreatedWorkspaceResponseRoleShouldBe(role: String) {
+        assertEquals(role, requireNotNull(latestCreatedWorkspaceResponse).role)
     }
 
     @And("the membership status response principalId should be {string}")

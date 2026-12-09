@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures/scheduler-base-test'
-import { mockAuthenticatedSession } from '../fixtures/auth-helpers'
+import { mockAuthenticatedSession, mockBffSession } from '../fixtures/auth-helpers'
 
 // Reuse the backend-free workspace, channel, consent and HAR fixtures.
 test.describe('App section states @frontend', () => {
@@ -26,6 +26,63 @@ test.describe('App section states @frontend', () => {
     await page.route('**/api/analytics/best-times', (route) =>
       route.fulfill({ json: { slots: [] } }),
     )
+  })
+
+  test('workspace creation restores focus and only shows translated errors', async ({ page }) => {
+    await mockBffSession(page)
+    let errorCategory = 'VALIDATION'
+    await page.route('**/api/tenancy/workspaces', (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({
+            status: errorCategory === 'VALIDATION' ? 400 : 500,
+            json: { errorCategory, title: 'Internal test error' },
+          })
+        : route.fallback(),
+    )
+
+    await page.goto('/')
+    const switcher = page.locator('button[aria-controls="sidebar-workspace-menu"]:visible')
+    const dialog = page.getByRole('dialog', { name: 'Create workspace' })
+
+    async function ensureMobileSidebarOpen() {
+      const isMobile = await page.evaluate(() => window.matchMedia('(max-width: 768px)').matches)
+      if (!isMobile) return
+
+      const sidebar = page.locator('[data-slot="sidebar"][data-mobile="true"]')
+      if (await sidebar.isVisible()) return
+
+      await page.getByRole('button', { name: /toggle sidebar/i }).click()
+      await expect(sidebar).toBeVisible()
+    }
+
+    async function openCreateDialog() {
+      await ensureMobileSidebarOpen()
+      await switcher.click()
+      await page.getByRole('button', { name: 'Add workspace' }).click()
+      await expect(dialog).toBeVisible()
+    }
+
+    await openCreateDialog()
+    await page.keyboard.press('Escape')
+    await expect(switcher).toBeFocused()
+
+    await openCreateDialog()
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(switcher).toBeFocused()
+
+    await openCreateDialog()
+    await dialog.getByRole('textbox', { name: 'Workspace name' }).fill('Team')
+    const submit = dialog.getByRole('button', { name: 'Create workspace' })
+    await submit.click()
+    await expect(dialog.getByRole('alert')).toHaveText(
+      'Enter a workspace name between 1 and 255 characters.',
+    )
+
+    errorCategory = 'INTERNAL_SERVER_ERROR'
+    await submit.click()
+    await expect(dialog.getByRole('alert')).toHaveText('Unable to create workspace.')
+    await dialog.getByRole('button', { name: 'Close' }).click()
+    await expect(switcher).toBeFocused()
   })
 
   test('dashboard identifies preview data while connected channels remain available', async ({

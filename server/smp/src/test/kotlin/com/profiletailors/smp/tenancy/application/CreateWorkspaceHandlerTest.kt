@@ -34,11 +34,11 @@ class CreateWorkspaceHandlerTest {
 
     @Test
     fun `creates workspace with trimmed name and returns owner summary`() = runTest {
-        val captured = mutableListOf<Pair<String, String>>()
+        val captured = mutableListOf<Triple<String, PrincipalType, String>>()
         val handler = CreateWorkspaceHandler(
             principalContextProvider = providerFor(principalContext),
-            workspaceCreator = WorkspaceCreator { principalId, name ->
-                captured.add(principalId to name)
+            workspaceCreator = WorkspaceCreator { principalId, principalType, name ->
+                captured.add(Triple(principalId, principalType, name))
                 CreatedWorkspace(
                     workspaceId = "ws-created-1",
                     name = name,
@@ -50,7 +50,7 @@ class CreateWorkspaceHandlerTest {
 
         val result = handler.handle(CreateWorkspaceCommand("  Product Marketing  "))
 
-        assertEquals(listOf(principalContext.principalId to "Product Marketing"), captured)
+        assertEquals(listOf(Triple(principalContext.principalId, PrincipalType.USER, "Product Marketing")), captured)
         assertEquals("ws-created-1", result.workspaceId)
         assertEquals("Product Marketing", result.name)
         assertEquals("OWNER", result.role)
@@ -63,7 +63,7 @@ class CreateWorkspaceHandlerTest {
         var transactionStarted = false
         val handler = CreateWorkspaceHandler(
             principalContextProvider = providerFor(serviceAccountContext),
-            workspaceCreator = WorkspaceCreator { _, _ -> error("Should not be called") },
+            workspaceCreator = WorkspaceCreator { _, _, _ -> error("Should not be called") },
             transactionRunner = object : AtomicTransactionRunner {
                 override suspend fun <T : Any> runAtomically(block: suspend () -> T): T {
                     transactionStarted = true
@@ -82,7 +82,7 @@ class CreateWorkspaceHandlerTest {
     fun `rejects blank or oversized workspace names`() = runTest {
         val handler = CreateWorkspaceHandler(
             principalContextProvider = providerFor(principalContext),
-            workspaceCreator = WorkspaceCreator { _, _ -> error("Should not be called") },
+            workspaceCreator = WorkspaceCreator { _, _, _ -> error("Should not be called") },
             transactionRunner = directTxRunner,
         )
 

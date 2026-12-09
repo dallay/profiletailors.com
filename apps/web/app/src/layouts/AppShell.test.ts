@@ -222,7 +222,6 @@ vi.mock('@modules/publishing/application/useQueuedCounts', () => ({
 }))
 
 const createWorkspaceMock = vi.hoisted(() => vi.fn())
-const focusTriggerMock = vi.hoisted(() => vi.fn())
 const toastError = vi.hoisted(() => vi.fn())
 const toastSuccess = vi.hoisted(() => vi.fn())
 vi.mock('vue-sonner', () => ({
@@ -274,12 +273,8 @@ vi.mock('@layouts/sidebar/SidebarHeaderSection.vue', () => ({
   default: {
     name: 'SidebarHeaderSection',
     emits: ['select', 'create'],
-    setup(_props: unknown, { expose }: { expose: (exposed: Record<string, unknown>) => void }) {
-      expose({ focusTrigger: focusTriggerMock })
-      return {}
-    },
     template:
-      '<div class="sidebar-header"><button data-testid="stub-open-create-workspace" @click="$emit(\'create\')">Add</button></div>',
+      '<div class="sidebar-header"><button data-testid="stub-open-create-workspace" @click="$emit(\'create\', $event.currentTarget)">Add</button></div>',
   },
 }))
 
@@ -805,8 +800,10 @@ describe('AppShell workspace creation flow', () => {
     wrapper.unmount()
   })
 
-  it('maps 400 and unexpected errors to translated messages without leaking raw error text', async () => {
-    createWorkspaceMock.mockRejectedValueOnce(Object.assign(new Error('Raw 400'), { status: 400 }))
+  it('maps VALIDATION and unexpected errors to translated messages without leaking raw error text', async () => {
+    createWorkspaceMock.mockRejectedValueOnce(
+      Object.assign(new Error('Raw 400'), { errorCategory: 'VALIDATION' }),
+    )
     createWorkspaceMock.mockRejectedValueOnce(new Error('Sensitive internal stack'))
 
     const wrapper = mount(AppShell, {
@@ -818,7 +815,7 @@ describe('AppShell workspace creation flow', () => {
     await flushPromises()
     expect(
       wrapper.find('[data-testid="stub-create-workspace-modal"]').attributes('data-error'),
-    ).toBe('workspace.workspaceNameRequired')
+    ).toBe('workspace.createInvalidName')
 
     await wrapper.find('[data-testid="stub-submit-workspace"]').trigger('click')
     await flushPromises()
@@ -831,13 +828,15 @@ describe('AppShell workspace creation flow', () => {
 
   it('returns focus to the workspace switcher trigger on modal close-auto-focus', async () => {
     const wrapper = mount(AppShell, {
+      attachTo: document.body,
       global: { mocks: { $t: (key: string) => key } },
     })
 
-    await wrapper.find('[data-testid="stub-open-create-workspace"]').trigger('click')
+    const trigger = wrapper.find('[data-testid="stub-open-create-workspace"]')
+    await trigger.trigger('click')
     await wrapper.find('[data-testid="stub-close-focus"]').trigger('click')
 
-    expect(focusTriggerMock).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(trigger.element)
 
     wrapper.unmount()
   })
