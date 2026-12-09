@@ -164,6 +164,13 @@ test('create, update, apply, and delete a reusable content template @integration
   await page.getByTestId('content-template-save').click()
   expect(updatedInput).toEqual(updatedTemplate)
 
+  // The template manager is a modal dialog: while it is open, its overlay
+  // and focus trap block typing into the composer behind it, so filling the
+  // draft raced the dialog and flaked (value stayed empty). Close it to
+  // draft, then reopen it to apply the template.
+  await manager.getByRole('button', { name: 'Close' }).click()
+  await expect(manager).toBeHidden()
+
   await expect(composer.textarea).toHaveValue('')
   await composer.textarea.fill('Existing composer draft')
   await expect(composer.textarea).toHaveValue('Existing composer draft')
@@ -174,6 +181,8 @@ test('create, update, apply, and delete a reusable content template @integration
       return true
     }
   }, confirmationKey)
+  await page.getByTestId('content-template-open').click()
+  await expect(manager).toBeVisible()
   await page.getByTestId(`content-template-use-${TEMPLATE_ID}`).click()
   expect(
     await page.evaluate((key) => window.sessionStorage.getItem(key), confirmationKey),
