@@ -54,19 +54,15 @@ test.describe('Mobile app UX route sweep', { tag: '@mobile @responsive' }, () =>
   }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await mockAuthenticatedSession(page, { emailStatus: 'VERIFIED' })
+    await page.route('**/api/publishing/channels', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/vnd.api.v1+json',
+        body: JSON.stringify({ channels: [] }),
+      })
+    })
     await page.goto('/', { waitUntil: 'domcontentloaded' })
     await expect(page.locator('main h2').first()).toBeVisible()
-    await page.evaluate(() => {
-      const appRoot = document.querySelector('#app') as
-        | (HTMLElement & {
-            __vue_app__?: { config: { globalProperties: Record<string, unknown> } }
-          })
-        | null
-      const pinia = appRoot?.__vue_app__?.config.globalProperties.$pinia as
-        | { state: { value: { publishing?: { channels?: unknown[] } } } }
-        | undefined
-      if (pinia?.state.value.publishing) pinia.state.value.publishing.channels = []
-    })
 
     await page
       .getByRole('button', { name: /new post/i })

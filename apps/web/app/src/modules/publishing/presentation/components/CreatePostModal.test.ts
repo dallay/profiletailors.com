@@ -74,6 +74,8 @@ const translations: Record<string, string> = {
   'composer.nextScheduleBtn': 'Next Schedule',
   'composer.saveChanges': 'Save Changes',
   'composer.cancelBtn': 'Cancel',
+  'composer.contentTemplates.open': 'Content templates',
+  'composer.contentTemplates.confirmReplace': 'Replace existing base content?',
   'composer.threadsPreview': 'Threads Preview',
   'composer.linkedinAuthorFallback': 'LinkedIn Member',
   'composer.threadsAuthorFallback': 'Threads user',
@@ -181,6 +183,30 @@ vi.mock('@modules/publishing/services/ai-content-api', () => ({
   regenerateAiPostContent: vi.fn(),
   fetchAiSuggestions: vi.fn(),
 }))
+
+vi.mock(
+  '@modules/publishing/presentation/components/composer/ContentTemplateManagerDialog.vue',
+  () => ({
+    default: {
+      props: ['isOpen'],
+      emits: ['close', 'apply'],
+      data: () => ({
+        template: {
+          id: 'template-1',
+          workspaceId: '820c22d8-9ce7-5e76-867f-04bac4e53b59',
+          name: 'Reusable template post',
+          bodyText: 'Template body',
+          callToAction: 'Visit the profile',
+          signature: 'Profile Tailors',
+          createdAt: '2026-08-01T00:00:00Z',
+          updatedAt: '2026-08-01T00:00:00Z',
+        },
+      }),
+      template:
+        '<div v-if="isOpen"><button type="button" data-testid="content-template-mock-apply" @click="$emit(\'apply\', template)">Apply template</button></div>',
+    },
+  }),
+)
 
 vi.mock('@modules/media/services/media-api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@modules/media/services/media-api')>()
@@ -3208,5 +3234,70 @@ describe('CreatePostModal.vue — per-network customization', () => {
     await flushModal(wrapper)
 
     expect(document.querySelector('[data-testid="composer-channel-limit-errors"]')).toBeNull()
+  })
+
+  it('applies a template to base content and preserves the channel override', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const wrapper = mountModal(baseChannels())
+    await flushModal(wrapper)
+    fillComposer('Base draft')
+    await flushModal(wrapper)
+    openCustomizing()
+    await flushModal(wrapper)
+    const threadsTab = customizeTabs().find((tab) => tab.textContent?.includes('Threads'))
+    expect(threadsTab).toBeDefined()
+    threadsTab?.click()
+    await flushModal(wrapper)
+    fillComposer('Threads override')
+    await flushModal(wrapper)
+    customizeTabs()
+      .find((tab) => tab.textContent?.includes('Base'))
+      ?.click()
+    await flushModal(wrapper)
+
+    getByTestId('content-template-open').click()
+    await flushModal(wrapper)
+    getByTestId('content-template-mock-apply').click()
+    await flushModal(wrapper)
+
+    expect(confirmSpy).toHaveBeenCalledWith('Replace existing base content?')
+    expect((getByTestId('composer-textarea') as HTMLTextAreaElement).value).toBe(
+      'Template body\n\nVisit the profile\n\nProfile Tailors',
+    )
+    customizeTabs()
+      .find((tab) => tab.textContent?.includes('Threads'))
+      ?.click()
+    await flushModal(wrapper)
+    expect((getByTestId('composer-textarea') as HTMLTextAreaElement).value).toBe('Threads override')
+    confirmSpy.mockRestore()
+  })
+
+  it('keeps base content unchanged when template replacement is declined', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const wrapper = mountModal(baseChannels())
+    await flushModal(wrapper)
+    fillComposer('Keep this draft')
+    await flushModal(wrapper)
+
+    getByTestId('content-template-open').click()
+    await flushModal(wrapper)
+    getByTestId('content-template-mock-apply').click()
+    await flushModal(wrapper)
+
+    expect((getByTestId('composer-textarea') as HTMLTextAreaElement).value).toBe('Keep this draft')
+    confirmSpy.mockRestore()
+  })
+
+  it('closes the template manager before the composer when Escape is pressed', async () => {
+    const wrapper = mountModal(baseChannels())
+    await flushModal(wrapper)
+
+    getByTestId('content-template-open').click()
+    await flushModal(wrapper)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushModal(wrapper)
+
+    expect(document.querySelector('[data-testid="content-template-mock-apply"]')).toBeNull()
+    expect(wrapper.emitted('close')).toBeUndefined()
   })
 })

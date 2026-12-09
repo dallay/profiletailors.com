@@ -2878,3 +2878,59 @@ future `scheduledFor`.
 - GIVEN two rows same account 10 min apart
 - WHEN schedule is called
 - THEN both MUST schedule with `hasConflict:true`
+
+### Requirement: Workspace Content Templates
+
+The system MUST expose workspace-scoped content-template CRUD through `GET` and `POST`
+`/api/publishing/content-templates`, and `PATCH` and `DELETE`
+`/api/publishing/content-templates/{templateId}`. Each route MUST use API version 1 and the
+`application/vnd.api.v1+json` media type. The server MUST resolve the active workspace from the
+authenticated request, require active membership before repository access, and scope every list,
+lookup, update, and delete by that workspace. Non-members MUST receive `403`; a missing template or
+one owned by another workspace MUST appear as `404`.
+
+Templates MUST contain a non-blank `name` and `bodyText`; `callToAction` and `signature` MAY be
+empty. The composer MUST allow authorized workspace members to create, list, edit, delete, and apply
+templates. Applying a template MUST join non-empty fields in `bodyText`, `callToAction`, `signature`
+order with one blank line between fields, and MUST replace only the base composer text. If base text
+is non-empty, the composer MUST ask for confirmation before replacing it. Declining MUST preserve
+the base text. Applying a template MUST NOT change channel-specific overrides, selected accounts,
+attachments, scheduling, hashtags, or CSV import state. Failed API operations MUST preserve the
+current editor and saved-template state and show an error.
+
+#### Scenario: Template CRUD uses the active workspace
+
+- GIVEN an authorized member selects workspace A
+- WHEN the member creates, lists, updates, or deletes a content template
+- THEN every read and write MUST target workspace A
+- AND non-blank name and body text MUST be required
+- AND optional call-to-action and signature values MUST be preserved
+
+#### Scenario: Cross-workspace template access is rejected
+
+- GIVEN a template belongs to workspace A and the active workspace is B
+- WHEN a member lists workspace B or updates or deletes that template from workspace B
+- THEN the list MUST NOT include workspace A's template
+- AND update and delete MUST return `404`
+
+#### Scenario: Applying a template preserves channel overrides
+
+- GIVEN base text and a channel-specific override both exist
+- WHEN the user applies a template and confirms replacement
+- THEN only the base text MUST be replaced with the composed template text
+- AND the channel-specific override MUST remain unchanged
+
+#### Scenario: Declined replacement preserves base text
+
+- GIVEN base text is non-empty
+- WHEN the user declines the template replacement confirmation
+- THEN the base text MUST remain unchanged
+
+#### Scenario: Failed template operation preserves state
+
+- GIVEN a create, update, or delete request fails
+- WHEN the composer receives the API error
+- THEN existing saved templates and editor text MUST remain unchanged
+- AND the composer MUST display an error
+
+Automated acceptance scenarios MUST use synthetic content.

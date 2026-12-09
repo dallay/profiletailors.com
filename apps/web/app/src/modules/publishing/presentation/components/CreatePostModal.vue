@@ -12,6 +12,7 @@ import { useMarkdownEditor } from '@modules/publishing/application/useMarkdownEd
 import { channelCharLimit, DEFAULT_CHAR_LIMIT } from '@modules/publishing/application/channel-limits'
 import { channelInitials } from '@modules/publishing/application/channel-initials'
 import { normalizeForSubmission } from '@modules/publishing/application/markdown'
+import { composeContentTemplateText } from '@modules/publishing/application/content-template'
 import {
   generateAiPostContent,
   optimizeAiPostContent,
@@ -33,6 +34,7 @@ import { useComposerShortlinks } from '@modules/shortlinks'
 import PostPreviewPanel from '@modules/publishing/presentation/components/composer/PostPreviewPanel.vue'
 import HashtagSuggestionPanel from '@modules/publishing/presentation/components/composer/HashtagSuggestionPanel.vue'
 import { useHashtagSuggestions } from '@modules/publishing/presentation/composables/useHashtagSuggestions'
+import type { ContentTemplate } from '@modules/publishing/services/content-templates-api'
 import type {
   PostPreviewMedia,
   PostPreviewModel,
@@ -45,6 +47,7 @@ import Spinner from '@/components/ui/spinner/Spinner.vue'
 import ComposerMediaPickerShell from '@modules/publishing/presentation/components/composer/ComposerMediaPickerShell.vue'
 import MediaProviderPanel from '@modules/publishing/presentation/components/composer/MediaProviderPanel.vue'
 import ComposerSchedulePanel from '@modules/publishing/presentation/components/composer/ComposerSchedulePanel.vue'
+import ContentTemplateManagerDialog from '@modules/publishing/presentation/components/composer/ContentTemplateManagerDialog.vue'
 import MarkdownToolbar from '@modules/publishing/presentation/components/composer/MarkdownToolbar.vue'
 import ComposerChannelSelector from './ComposerChannelSelector.vue'
 
@@ -179,6 +182,7 @@ const scheduleMode = ref<ComposerScheduleMode>('now')
 const isDatePickerOpen = ref(false)
 const isAiPanelOpen = ref(false)
 const isHashtagPanelOpen = ref(false)
+const isContentTemplateManagerOpen = ref(false)
 
 const hashtags = useHashtagSuggestions()
 const isAiGenerating = ref(false)
@@ -194,8 +198,32 @@ const aiResetAt = ref<string | null>(null)
 const aiVersions = ref<AiVersion[]>([])
 const aiSelectedVersionId = ref<string | null>(null)
 
+function applyContentTemplate(template: ContentTemplate) {
+  if (
+    postText.value.trim().length > 0 &&
+    !window.confirm(t('composer.contentTemplates.confirmReplace'))
+  ) {
+    return
+  }
+
+  postText.value = composeContentTemplateText(template)
+  activeTabId.value = null
+  isContentTemplateManagerOpen.value = false
+}
+
+function closeActiveComposerLayer() {
+  if (isContentTemplateManagerOpen.value) {
+    isContentTemplateManagerOpen.value = false
+    return
+  }
+  emit('close')
+}
+
 const modalContainer = ref<HTMLElement | null>(null)
-const { activate: activateFocusTrap, deactivate: deactivateFocusTrap } = useFocusTrap(modalContainer, () => emit('close'))
+const { activate: activateFocusTrap, deactivate: deactivateFocusTrap } = useFocusTrap(
+  modalContainer,
+  closeActiveComposerLayer,
+)
 
 
 const isEditMode = computed(() => !!props.editingPublication)
@@ -1568,7 +1596,7 @@ async function handleCreateSubmit(
           </div>
 
           <div class="flex min-h-[220px] sm:min-h-[320px] lg:min-h-105 w-full shrink-0 flex-col rounded-3xl border border-border-visible bg-bg-primary/70">
-            <div class="border-b border-border-subtle/70 px-3 py-2">
+            <div class="flex items-center justify-between gap-2 border-b border-border-subtle/70 px-3 py-2">
               <MarkdownToolbar
                 :disabled="isSubmitting"
                 @bold="markdownEditor.applyBold()"
@@ -1581,6 +1609,15 @@ async function handleCreateSubmit(
                 @link="markdownEditor.applyLink()"
                 @code="markdownEditor.applyInlineCode()"
               />
+              <button
+                type="button"
+                class="min-h-9 shrink-0 rounded-full border border-border-visible px-3 text-xs text-text-body hover:border-text-display hover:text-text-display"
+                data-testid="content-template-open"
+                :disabled="isSubmitting"
+                @click="isContentTemplateManagerOpen = true"
+              >
+                {{ t('composer.contentTemplates.open') }}
+              </button>
             </div>
             <label for="create-post-text" class="sr-only">Post content</label>
             <textarea
@@ -2146,7 +2183,12 @@ async function handleCreateSubmit(
           </template>
         </PostPreviewPanel>
       </dialog>
-    </div>
+      </div>
+      <ContentTemplateManagerDialog
+        :is-open="isContentTemplateManagerOpen"
+        @close="isContentTemplateManagerOpen = false"
+        @apply="applyContentTemplate"
+      />
   </Teleport>
 </template>
 
