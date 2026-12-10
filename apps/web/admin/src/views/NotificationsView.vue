@@ -94,7 +94,7 @@ async function fetchNotifications(): Promise<void> {
   }
 }
 
-async function retryNotification(row: NotificationRow): Promise<void> {
+function retryNotification(row: NotificationRow): void {
   successMessage.value = null
   retryTarget.value = row
   retryDialogOpen.value = true

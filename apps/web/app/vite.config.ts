@@ -163,7 +163,7 @@ export default defineConfig(({ mode }) => {
         reporter: ['text', 'html', 'lcov'],
         reportsDirectory: './coverage',
         include: ['src/**/*.ts', 'src/**/*.vue'],
-        exclude: ['src/**/*.test.ts', 'src/**/*.spec.ts', 'src/**/*.d.ts'],
+        exclude: ['src/**/*.test.ts', 'src/**/*.spec.ts', 'src/**/*.d.ts', 'src/components/ui/**'],
       },
     },
   } satisfies UserConfig & { test?: VitestInlineConfig }

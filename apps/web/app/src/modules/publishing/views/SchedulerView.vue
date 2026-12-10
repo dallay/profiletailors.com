@@ -711,7 +711,7 @@ async function handleEditPublication(publication: Publication) {
   await closePostDetail()
 }
 
-async function handleUpdated() {
+function handleUpdated() {
   isModalOpen.value = false
   editingPublication.value = null
   revalidation.request(currentRange.value)
@@ -722,7 +722,7 @@ function handleStartTour() {
 }
 function handleBulkScheduled(jobId: string) {
   toast.success(`Bulk job ${jobId} scheduled`)
-  handleUpdated().catch(() => undefined)
+  handleUpdated()
 }
 
 function onPostCreated(options: { keepOpen?: boolean } = {}) {
