@@ -527,7 +527,7 @@ watch(
     if (!isHashtagPanelOpen.value) return
     clearTimeout(analyzeDebounceTimer)
     analyzeDebounceTimer = setTimeout(() => {
-      hashtags.analyze(text)
+      hashtags.analyze(text).catch(() => undefined)
     }, 600)
   },
 )
@@ -1348,7 +1348,7 @@ async function requestAiContent(
   return generateAiPostContent(request)
 }
 
-async function handleAiAssist(): Promise<void> {
+function handleAiAssist(): void {
   openAiAssistant()
   if (activeText.value.trim()) {
     aiPrompt.value = activeText.value.trim()
