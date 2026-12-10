@@ -13,6 +13,7 @@ import com.profiletailors.smp.identity.application.requireEmailVerification
 import com.profiletailors.smp.media.application.MediaAssetResolver
 import com.profiletailors.smp.media.application.MediaServiceUnavailableException
 import com.profiletailors.smp.publishing.domain.AssetSourceType
+import com.profiletailors.smp.publishing.domain.FollowUpSpec
 import com.profiletailors.smp.publishing.domain.NoOpPublicationEventPublisher
 import com.profiletailors.smp.publishing.domain.ProviderCapabilityRegistry
 import com.profiletailors.smp.publishing.domain.ProviderCapabilityValidationInput
@@ -30,6 +31,7 @@ import com.profiletailors.smp.publishing.domain.PublicationLifecyclePolicy
 import com.profiletailors.smp.publishing.domain.PublicationRepository
 import com.profiletailors.smp.publishing.domain.PublicationSchedulingPolicy
 import com.profiletailors.smp.publishing.domain.PublicationStatus
+import com.profiletailors.smp.publishing.domain.PublicationThreadPolicy
 import com.profiletailors.smp.publishing.domain.ScheduleMode
 import com.profiletailors.smp.publishing.domain.SocialAccount
 import com.profiletailors.smp.publishing.domain.SocialAccountRepository
@@ -63,6 +65,7 @@ internal class CreatePublicationHandler(
         permissiveEmailVerificationPolicy,
     private val publicationEventPublisher: PublicationEventPublisher = NoOpPublicationEventPublisher,
     private val providerCapabilityRegistry: ProviderCapabilityRegistry? = null,
+    private val channelNextSlotResolver: ChannelNextSlotResolver? = null,
 ) : CommandWithResultHandler<CreatePublicationCommand, PublicationResult> {
     /**
      * Validates and queues a publication in the current workspace, atomically saving its job.
@@ -112,6 +115,10 @@ internal class CreatePublicationHandler(
             nextSlotAfter = command.nextSlotAfter,
         )
         PublicationLifecyclePolicy.validateForCreation(draft, now)
+        PublicationThreadPolicy.validateFollowUps(
+            socialAccount.provider,
+            command.followUps.map { FollowUpSpec(it.bodyText, it.delayMinutes, it.assetIds) },
+        )
         resolveCapabilityValidator(
             socialAccount.provider,
             providerCapabilityRegistry,
@@ -124,20 +131,76 @@ internal class CreatePublicationHandler(
                 assets = assets,
             ),
         )
-        val queued = PublicationLifecyclePolicy.queue(draft, schedulingPolicy.resolveDueAt(draft, now))
-        val persisted = transactionRunner.runAtomically {
-            val created = publicationRepository.createDraft(queued)
-            publicationJobRepository.enqueue(newJobFor(created, now))
-            created
-        }
+        val resolvedDueAt = resolveDueAt(workspaceId, draft, now)
+        val queued = PublicationLifecyclePolicy.queue(draft, resolvedDueAt)
+        val followUpDrafts = buildFollowUpDrafts(queued, command.followUps, resolvedDueAt, now)
+        val persisted = persistPublicationChain(queued, followUpDrafts, now)
         emitCreated(workspaceId, persisted)
         return persisted.toResult()
+    }
+
+    private suspend fun persistPublicationChain(
+        parent: PublicationDraft,
+        followUps: List<PublicationDraft>,
+        now: Instant,
+    ): PublicationDraft = transactionRunner.runAtomically {
+        val created = publicationRepository.createDraft(parent)
+        publicationJobRepository.enqueue(newJobFor(created, now))
+        for (child in followUps) {
+            val createdChild = publicationRepository.createDraft(child)
+            publicationJobRepository.enqueue(newJobFor(createdChild, now))
+        }
+        created
     }
 
     /**
      * Emits created metadata for the persisted publication using the current clock time.
      * Publisher failures are ignored except cancellation; blank workspace or publication IDs throw.
      */
+    private fun buildFollowUpDrafts(
+        parent: PublicationDraft,
+        followUps: List<ThreadFollowUpItem>,
+        parentDueAt: Instant,
+        now: Instant,
+    ): List<PublicationDraft> {
+        var previousDueAt = parentDueAt
+        return followUps.mapIndexed { index, item ->
+            val childDueAt = PublicationThreadPolicy.computeChildScheduledAt(previousDueAt, item.delayMinutes)
+            previousDueAt = childDueAt
+            PublicationDraft(
+                id = UUID.randomUUID().toString(),
+                workspaceId = parent.workspaceId,
+                authorPrincipalId = parent.authorPrincipalId,
+                provider = parent.provider,
+                socialAccountId = parent.socialAccountId,
+                status = PublicationStatus.SCHEDULED,
+                scheduleMode = ScheduleMode.SCHEDULED_AT,
+                priority = parent.priority,
+                title = parent.title,
+                bodyText = item.bodyText,
+                assetIds = item.assetIds,
+                scheduledFor = childDueAt,
+                groupId = parent.groupId,
+                parentPublicationId = parent.id,
+                delayMinutes = item.delayMinutes,
+                threadPosition = index + 1,
+                createdAt = now,
+                updatedAt = now,
+            )
+        }
+    }
+
+    private suspend fun resolveDueAt(workspaceId: String, draft: PublicationDraft, now: Instant): Instant {
+        if (draft.scheduleMode == ScheduleMode.NEXT_SLOT && channelNextSlotResolver != null) {
+            val after = draft.nextSlotAfter?.takeIf { it.isAfter(now) } ?: now
+            val resolved = channelNextSlotResolver.resolve(workspaceId, draft.socialAccountId, after)
+            if (resolved.nextSlotAt != null) {
+                return resolved.nextSlotAt
+            }
+        }
+        return schedulingPolicy.resolveDueAt(draft, now)
+    }
+
     private fun emitCreated(workspaceId: String, persisted: PublicationDraft) {
         publicationEventPublisher.publishBestEffort(
             PublicationEvent(

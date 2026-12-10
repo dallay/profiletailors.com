@@ -186,6 +186,8 @@ test('create, update, apply, and delete a reusable content template @integration
       return true
     }
   }, confirmationKey)
+  // The manager is still open after saving, so apply directly: clicking
+  // the toolbar button again would be blocked by the modal overlay.
   await page.getByTestId(`content-template-use-${TEMPLATE_ID}`).click()
   expect(
     await page.evaluate((key) => window.sessionStorage.getItem(key), confirmationKey),

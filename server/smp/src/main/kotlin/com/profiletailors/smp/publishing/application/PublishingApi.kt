@@ -74,6 +74,12 @@ data class ConnectedSocialChannelSummary(
     val lastSyncedAt: Instant?,
 )
 
+data class ThreadFollowUpItem(
+    val bodyText: String,
+    val delayMinutes: Int = 0,
+    val assetIds: List<String> = emptyList(),
+)
+
 data class CreatePublicationCommand(
     val socialAccountId: String,
     val title: String? = null,
@@ -83,6 +89,7 @@ data class CreatePublicationCommand(
     val scheduledFor: Instant? = null,
     val nextSlotAfter: Instant? = null,
     val priority: Boolean = false,
+    val followUps: List<ThreadFollowUpItem> = emptyList(),
 ) : CommandWithResult<PublicationResult> {
     companion object {
         fun now(socialAccountId: String, title: String? = null, bodyText: String? = null): CreatePublicationCommand =
@@ -99,6 +106,7 @@ data class BatchPublicationTarget(
     val socialAccountId: String,
     val bodyText: String? = null,
     val assetIds: List<String> = emptyList(),
+    val followUps: List<ThreadFollowUpItem>? = null,
 )
 
 data class CreatePublicationBatchCommand(
@@ -109,6 +117,7 @@ data class CreatePublicationBatchCommand(
     val scheduledFor: Instant? = null,
     val nextSlotAfter: Instant? = null,
     val priority: Boolean = false,
+    val followUps: List<ThreadFollowUpItem> = emptyList(),
 ) : CommandWithResult<CreatePublicationBatchResult>
 
 enum class BatchPublicationStatus { ALL_CREATED, PARTIAL, ALL_FAILED }
@@ -196,6 +205,9 @@ data class PublicationResult(
     val publicUrl: String? = null,
     val publishedAt: Instant? = null,
     val updatedAt: Instant? = null,
+    val parentPublicationId: String? = null,
+    val delayMinutes: Int? = null,
+    val threadPosition: Int? = null,
 )
 
 data class PublicationAssetSummary(val assetId: String, val sourceType: AssetSourceType, val mediaType: String)

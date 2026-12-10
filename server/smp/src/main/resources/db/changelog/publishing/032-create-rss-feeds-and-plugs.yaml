@@ -1,0 +1,164 @@
+databaseChangeLog:
+  - changeSet:
+      id: publishing-032-create-rss-feeds-and-plugs
+      author: yacosta738
+      context: "@uuid-native-identifiers"
+      changes:
+        - createTable:
+            tableName: publishing_rss_feeds
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_publishing_rss_feeds
+                    nullable: false
+              - column:
+                  name: workspace_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_publishing_rss_feeds_workspace
+                    referencedTableName: workspaces
+                    referencedColumnNames: id
+                    deleteCascade: true
+              - column:
+                  name: social_account_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_publishing_rss_feeds_account
+                    referencedTableName: social_accounts
+                    referencedColumnNames: id
+                    deleteCascade: true
+              - column:
+                  name: name
+                  type: varchar(120)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: feed_url
+                  type: varchar(2048)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: auto_queue
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: active
+                  type: boolean
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_polled_at
+                  type: timestamp with time zone
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: publishing_rss_feeds
+            indexName: idx_publishing_rss_feeds_workspace
+            columns:
+              - column:
+                  name: workspace_id
+        - createTable:
+            tableName: publishing_rss_entries
+            columns:
+              - column:
+                  name: feed_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_publishing_rss_entries_feed
+                    referencedTableName: publishing_rss_feeds
+                    referencedColumnNames: id
+                    deleteCascade: true
+              - column:
+                  name: entry_guid
+                  type: varchar(512)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: publication_id
+                  type: uuid
+              - column:
+                  name: imported_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - addPrimaryKey:
+            tableName: publishing_rss_entries
+            columnNames: feed_id, entry_guid
+            constraintName: pk_publishing_rss_entries
+        - createTable:
+            tableName: channel_post_plugs
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_channel_post_plugs
+                    nullable: false
+              - column:
+                  name: workspace_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_channel_post_plugs_workspace
+                    referencedTableName: workspaces
+                    referencedColumnNames: id
+                    deleteCascade: true
+              - column:
+                  name: social_account_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_channel_post_plugs_account
+                    referencedTableName: social_accounts
+                    referencedColumnNames: id
+                    deleteCascade: true
+              - column:
+                  name: plug_type
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: config_json
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: active
+                  type: boolean
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: channel_post_plugs
+            indexName: idx_channel_post_plugs_workspace
+            columns:
+              - column:
+                  name: workspace_id
+      rollback:
+        - dropTable:
+            tableName: channel_post_plugs
+        - dropTable:
+            tableName: publishing_rss_entries
+        - dropTable:
+            tableName: publishing_rss_feeds

@@ -5,7 +5,9 @@ import com.profiletailors.smp.analytics.application.ExportAnalyticsCommand
 import com.profiletailors.smp.analytics.application.GetAnalyticsOverviewQuery
 import com.profiletailors.smp.analytics.application.GetBestTimesQuery
 import com.profiletailors.smp.analytics.application.GetPostAnalyticsQuery
+import com.profiletailors.smp.analytics.application.SyncAnalyticsCommand
 import com.profiletailors.smp.analytics.domain.AnalyticsOverview
+import com.profiletailors.smp.analytics.domain.AnalyticsSyncSummary
 import com.profiletailors.smp.analytics.domain.BestTimesRecommendation
 import com.profiletailors.smp.analytics.domain.PostAnalyticsList
 import io.swagger.v3.oas.annotations.Operation
@@ -57,6 +59,10 @@ class AnalyticsController(private val mediator: Mediator) {
     @Operation(summary = "Get recommended posting times based on engagement history")
     @GetMapping("/best-times", version = "1")
     suspend fun getBestTimes(): BestTimesRecommendation = mediator.send(GetBestTimesQuery)
+
+    @Operation(summary = "Trigger analytics metrics synchronization for published posts")
+    @PostMapping("/sync", version = "1")
+    suspend fun syncMetrics(): AnalyticsSyncSummary = mediator.send(SyncAnalyticsCommand)
 
     @Operation(summary = "Export analytics as CSV")
     @PostMapping("/export", version = "1")

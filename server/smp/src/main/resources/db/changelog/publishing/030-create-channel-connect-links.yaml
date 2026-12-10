@@ -1,0 +1,65 @@
+databaseChangeLog:
+  - changeSet:
+      id: publishing-030-create-channel-connect-links
+      author: yacosta738
+      context: "@uuid-native-identifiers"
+      changes:
+        - createTable:
+            tableName: channel_connect_links
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_channel_connect_links
+                    nullable: false
+              - column:
+                  name: workspace_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_channel_connect_links_workspace
+                    referencedTableName: workspaces
+                    referencedColumnNames: id
+                    deleteCascade: true
+              - column:
+                  name: provider
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: token_hash
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uq_channel_connect_links_token_hash
+              - column:
+                  name: expires_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+              - column:
+                  name: consumed_at
+                  type: timestamp with time zone
+              - column:
+                  name: created_by
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: channel_connect_links
+            indexName: idx_channel_connect_links_workspace
+            columns:
+              - column:
+                  name: workspace_id
+      rollback:
+        - dropTable:
+            tableName: channel_connect_links

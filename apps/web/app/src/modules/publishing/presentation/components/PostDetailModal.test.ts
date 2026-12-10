@@ -51,13 +51,17 @@ vi.mock('@modules/auth/infrastructure/auth-api', () => ({
   login: vi.fn(),
   register: vi.fn(),
   logoutSession: vi.fn(),
+  resolveApiUrl: (path: string) => path,
 }))
 
 vi.mock('@lucide/vue', () => {
   const stub = { template: '<svg />' }
   return {
     CalendarClock: stub,
+    Check: stub,
     ExternalLink: stub,
+    Link2: stub,
+    MessageSquare: stub,
     Pencil: stub,
     Trash2: stub,
     X: stub,

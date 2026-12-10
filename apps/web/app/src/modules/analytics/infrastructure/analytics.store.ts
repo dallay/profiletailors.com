@@ -39,6 +39,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
   const loadingPosts = ref(false)
   const loadingBestTimes = ref(false)
   const exporting = ref(false)
+  const syncing = ref(false)
 
   const error = ref<string | null>(null)
 
@@ -139,6 +140,22 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     preset.value = 'custom'
   }
 
+  async function syncMetrics(): Promise<void> {
+    syncing.value = true
+    error.value = null
+    try {
+      await auth.apiFetch<unknown>('/api/analytics/sync', {
+        method: 'POST',
+        workspaceScoped: true,
+      })
+      await refresh()
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Failed to sync analytics metrics.'
+    } finally {
+      syncing.value = false
+    }
+  }
+
   async function refresh(): Promise<void> {
     await Promise.all([fetchOverview(), fetchPostAnalytics(), fetchBestTimes()])
   }
@@ -151,6 +168,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     loadingPosts,
     loadingBestTimes,
     exporting,
+    syncing,
     error,
     preset,
     customStart,
@@ -160,6 +178,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     fetchPostAnalytics,
     fetchBestTimes,
     exportCsv,
+    syncMetrics,
     setPreset,
     setCustomRange,
     refresh,

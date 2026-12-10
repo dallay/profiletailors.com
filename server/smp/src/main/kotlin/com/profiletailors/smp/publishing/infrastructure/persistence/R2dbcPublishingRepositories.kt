@@ -56,6 +56,9 @@ private const val PUBLICATION_UPDATE_COLUMNS = """
     failed_at = :failedAt,
     external_publication_id = :externalPublicationId,
     group_id = :groupId,
+    parent_publication_id = :parentPublicationId,
+    delay_minutes = :delayMinutes,
+    thread_position = :threadPosition,
     last_error_code = :lastErrorCode,
     last_error_message = :lastErrorMessage,
     updated_at = :updatedAt
@@ -65,14 +68,16 @@ private const val PUBLICATION_INSERT_COLUMNS = """
     id, workspace_id, author_principal_id, provider, social_account_id, status, schedule_mode, priority,
     title, body_text, public_url, blocked_at, blocked_reason, retry_count,
     scheduled_for, next_slot_after, published_at, failed_at, external_publication_id,
-    last_error_code, last_error_message, created_at, updated_at, group_id
+    last_error_code, last_error_message, created_at, updated_at, group_id,
+    parent_publication_id, delay_minutes, thread_position
 """
 
 private const val PUBLICATION_INSERT_VALUES = """
     :id, :workspaceId, :authorPrincipalId, :provider, :socialAccountId, :status, :scheduleMode, :priority,
     :title, :bodyText, :publicUrl, :blockedAt, :blockedReason, :retryCount,
     :scheduledFor, :nextSlotAfter, :publishedAt, :failedAt, :externalPublicationId,
-    :lastErrorCode, :lastErrorMessage, :createdAt, :updatedAt, :groupId
+    :lastErrorCode, :lastErrorMessage, :createdAt, :updatedAt, :groupId,
+    :parentPublicationId, :delayMinutes, :threadPosition
 """
 
 private const val PUBLICATION_ID_COLUMN = "publication_id"
@@ -97,42 +102,15 @@ class R2dbcPublicationRepository(
             SELECT id, workspace_id, author_principal_id, provider, social_account_id, status, schedule_mode, priority,
                    title, body_text, public_url, blocked_at, blocked_reason, retry_count,
                    scheduled_for, next_slot_after, published_at, failed_at, external_publication_id,
-                   last_error_code, last_error_message, created_at, updated_at, group_id
+                   last_error_code, last_error_message, created_at, updated_at, group_id,
+                   parent_publication_id, delay_minutes, thread_position
             FROM publications
             WHERE workspace_id = :workspaceId AND id = :id
             """.trimIndent(),
         )
             .bind("workspaceId", UUID.fromString(workspaceId))
             .bind("id", UUID.fromString(publicationId))
-            .map { row, _ ->
-                PublicationDraft(
-                    id = requireNotNull(row.get("id", UUID::class.java)).toString(),
-                    workspaceId = requireNotNull(row.get("workspace_id", UUID::class.java)).toString(),
-                    authorPrincipalId = requireNotNull(row.get("author_principal_id", UUID::class.java)).toString(),
-                    provider = SocialProvider.valueOf(requireNotNull(row.get("provider", String::class.java))),
-                    socialAccountId = requireNotNull(row.get("social_account_id", UUID::class.java)).toString(),
-                    status = PublicationStatus.valueOf(requireNotNull(row.get("status", String::class.java))),
-                    scheduleMode = ScheduleMode.valueOf(requireNotNull(row.get("schedule_mode", String::class.java))),
-                    priority = requireNotNull(row.get("priority", Boolean::class.javaObjectType)),
-                    title = row.get("title", String::class.java),
-                    bodyText = row.get("body_text", String::class.java),
-                    publicUrl = row.get("public_url", String::class.java),
-                    blockedAt = row.get("blocked_at", OffsetDateTime::class.java)?.toInstant(),
-                    blockedReason = row.get("blocked_reason", String::class.java),
-                    retryCount = row.get("retry_count", Int::class.javaObjectType) ?: 0,
-                    assetIds = emptyList(),
-                    scheduledFor = row.get("scheduled_for", OffsetDateTime::class.java)?.toInstant(),
-                    nextSlotAfter = row.get("next_slot_after", OffsetDateTime::class.java)?.toInstant(),
-                    publishedAt = row.get("published_at", OffsetDateTime::class.java)?.toInstant(),
-                    failedAt = row.get("failed_at", OffsetDateTime::class.java)?.toInstant(),
-                    externalPublicationId = row.get("external_publication_id", String::class.java),
-                    lastErrorCode = row.get("last_error_code", String::class.java),
-                    lastErrorMessage = row.get("last_error_message", String::class.java),
-                    createdAt = row.get("created_at", OffsetDateTime::class.java)?.toInstant(),
-                    groupId = row.get("group_id", String::class.java),
-                    updatedAt = row.get("updated_at", OffsetDateTime::class.java)?.toInstant(),
-                )
-            }
+            .map { row, _ -> row.toPublicationDraft() }
             .one()
             .awaitSingleOrNull() ?: return null
 
@@ -190,7 +168,8 @@ class R2dbcPublicationRepository(
             SELECT id, workspace_id, author_principal_id, provider, social_account_id, status, schedule_mode, priority,
                    title, body_text, public_url, blocked_at, blocked_reason, retry_count,
                    scheduled_for, next_slot_after, published_at, failed_at, external_publication_id,
-                   last_error_code, last_error_message, created_at, updated_at, group_id
+                   last_error_code, last_error_message, created_at, updated_at, group_id,
+                   parent_publication_id, delay_minutes, thread_position
             FROM publications
             WHERE ${conditions.joinToString(" AND ")}
             ORDER BY scheduled_for ASC
@@ -439,7 +418,8 @@ class R2dbcPublicationRepository(
             SELECT p.id, p.workspace_id, p.author_principal_id, p.provider, p.social_account_id, p.status, p.schedule_mode, p.priority,
                    p.title, p.body_text, p.public_url, p.blocked_at, p.blocked_reason, p.retry_count,
                    p.scheduled_for, p.next_slot_after, p.published_at, p.failed_at, p.external_publication_id,
-                   p.last_error_code, p.last_error_message, p.created_at, p.updated_at, p.group_id
+                   p.last_error_code, p.last_error_message, p.created_at, p.updated_at, p.group_id,
+                   p.parent_publication_id, p.delay_minutes, p.thread_position
             FROM publications p
             JOIN social_accounts a
               ON a.id = p.social_account_id
@@ -577,6 +557,9 @@ class R2dbcPublicationRepository(
             .bindNullable("failedAt", draft.failedAt, Instant::class.java)
             .bindNullable("externalPublicationId", draft.externalPublicationId, String::class.java)
             .bindNullable("groupId", draft.groupId, String::class.java)
+            .bindNullable("parentPublicationId", draft.parentPublicationId?.let(UUID::fromString), UUID::class.java)
+            .bindNullable("delayMinutes", draft.delayMinutes, Int::class.javaObjectType)
+            .bindNullable("threadPosition", draft.threadPosition, Int::class.javaObjectType)
             .bindNullable("lastErrorCode", draft.lastErrorCode, String::class.java)
             .bindNullable("lastErrorMessage", draft.lastErrorMessage, String::class.java)
             .bind("updatedAt", updatedAt)
@@ -1161,6 +1144,13 @@ internal fun org.springframework.r2dbc.core.DatabaseClient.GenericExecuteSpec.bi
 
 internal fun org.springframework.r2dbc.core.DatabaseClient.GenericExecuteSpec.bindNullable(
     name: String,
+    value: UUID?,
+    type: Class<UUID>,
+): org.springframework.r2dbc.core.DatabaseClient.GenericExecuteSpec =
+    value?.let { bind(name, it) } ?: bindNull(name, type)
+
+internal fun org.springframework.r2dbc.core.DatabaseClient.GenericExecuteSpec.bindNullable(
+    name: String,
     value: Long?,
     type: Class<Long>,
 ): org.springframework.r2dbc.core.DatabaseClient.GenericExecuteSpec =
@@ -1198,5 +1188,8 @@ private fun Readable.toPublicationDraft(): PublicationDraft = PublicationDraft(
     lastErrorMessage = get("last_error_message", String::class.java),
     createdAt = get("created_at", OffsetDateTime::class.java)?.toInstant(),
     groupId = get("group_id", String::class.java),
+    parentPublicationId = get("parent_publication_id", UUID::class.java)?.toString(),
+    delayMinutes = get("delay_minutes", Int::class.javaObjectType),
+    threadPosition = get("thread_position", Int::class.javaObjectType),
     updatedAt = get("updated_at", OffsetDateTime::class.java)?.toInstant(),
 )

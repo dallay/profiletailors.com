@@ -66,6 +66,9 @@ internal fun PublicationDraft.toResult(): PublicationResult = PublicationResult(
     publicUrl = publicUrl,
     publishedAt = publishedAt,
     updatedAt = updatedAt,
+    parentPublicationId = parentPublicationId,
+    delayMinutes = delayMinutes,
+    threadPosition = threadPosition,
 )
 
 /**

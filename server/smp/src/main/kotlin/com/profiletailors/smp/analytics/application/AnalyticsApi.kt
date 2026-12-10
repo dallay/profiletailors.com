@@ -3,6 +3,7 @@ package com.profiletailors.smp.analytics.application
 import com.profiletailors.common.domain.bus.command.CommandWithResult
 import com.profiletailors.common.domain.bus.query.Query
 import com.profiletailors.smp.analytics.domain.AnalyticsOverview
+import com.profiletailors.smp.analytics.domain.AnalyticsSyncSummary
 import com.profiletailors.smp.analytics.domain.BestTimesRecommendation
 import com.profiletailors.smp.analytics.domain.PostAnalyticsList
 import java.time.LocalDate
@@ -22,3 +23,5 @@ data class ExportAnalyticsCommand(val startDate: LocalDate, val endDate: LocalDa
     CommandWithResult<ExportAnalyticsResult>
 
 data class ExportAnalyticsResult(val csvContent: String)
+
+data object SyncAnalyticsCommand : CommandWithResult<AnalyticsSyncSummary>

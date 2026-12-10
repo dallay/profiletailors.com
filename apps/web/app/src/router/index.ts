@@ -51,6 +51,18 @@ const router = createRouter({
       meta: { standalone: true },
     },
     {
+      path: '/p/:token',
+      name: 'public-preview',
+      component: () => import('@modules/publishing/views/PublicPreviewView.vue'),
+      meta: { standalone: true },
+    },
+    {
+      path: '/integrations/connect/:token',
+      name: 'public-channel-connect',
+      component: () => import('@modules/publishing/views/PublicChannelConnectView.vue'),
+      meta: { standalone: true },
+    },
+    {
       path: '/',
       name: 'dashboard',
       component: HomeView,

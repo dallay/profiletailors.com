@@ -40,6 +40,7 @@ import com.profiletailors.smp.publishing.application.SocialContentCalendarRespon
 import com.profiletailors.smp.publishing.application.SocialContentPostQuery
 import com.profiletailors.smp.publishing.application.SocialContentSyncCommand
 import com.profiletailors.smp.publishing.application.SocialContentSyncResult
+import com.profiletailors.smp.publishing.application.ThreadFollowUpItem
 import com.profiletailors.smp.publishing.application.UpdateRecurringScheduleCommand
 import com.profiletailors.smp.publishing.application.WorkspaceSocialContentCalendarQuery
 import com.profiletailors.smp.publishing.domain.ChannelEvent
@@ -376,6 +377,7 @@ class PublishingPublicationController(private val mediator: Mediator) {
                 scheduledFor = request.scheduledFor,
                 nextSlotAfter = request.nextSlotAfter,
                 priority = request.priority,
+                followUps = request.followUps.map { it.toItem() },
             ),
         )
 
@@ -395,12 +397,14 @@ class PublishingPublicationController(private val mediator: Mediator) {
                     socialAccountId = target.socialAccountId,
                     bodyText = target.bodyText,
                     assetIds = target.assetIds,
+                    followUps = target.followUps?.map { it.toItem() },
                 )
             },
             scheduleMode = request.toScheduleMode(),
             scheduledFor = request.scheduledFor,
             nextSlotAfter = request.nextSlotAfter,
             priority = request.priority,
+            followUps = request.followUps.map { it.toItem() },
         )
         val result = mediator.send(command)
         val response = PublicationBatchCreateResponse(
@@ -577,6 +581,19 @@ data class LinkedInConnectionCompletionRequest(
     val state: String,
 )
 
+@Schema(description = "Follow-up thread reply or delayed comment item")
+data class PublicationFollowUpRequest(
+    val bodyText: String,
+    val delayMinutes: Int = 0,
+    val assetIds: List<String> = emptyList(),
+) {
+    fun toItem(): ThreadFollowUpItem = ThreadFollowUpItem(
+        bodyText = bodyText,
+        delayMinutes = delayMinutes,
+        assetIds = assetIds,
+    )
+}
+
 @Schema(description = "Publication create or edit request")
 data class PublicationUpsertRequest(
     @field:NotBlank
@@ -590,6 +607,8 @@ data class PublicationUpsertRequest(
     @field:DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     val nextSlotAfter: Instant? = null,
     val priority: Boolean = false,
+    @field:Valid
+    val followUps: List<PublicationFollowUpRequest> = emptyList(),
 ) {
     fun toScheduleMode(): ScheduleMode = ScheduleMode.valueOf(scheduleMode)
 }
@@ -600,6 +619,8 @@ data class PublicationBatchTargetRequest(
     val socialAccountId: String,
     val bodyText: String? = null,
     val assetIds: List<String> = emptyList(),
+    @field:Valid
+    val followUps: List<PublicationFollowUpRequest>? = null,
 )
 
 @Schema(description = "Multi-channel publication create request")
@@ -615,6 +636,8 @@ data class PublicationBatchCreateRequest(
     @field:DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     val nextSlotAfter: Instant? = null,
     val priority: Boolean = false,
+    @field:Valid
+    val followUps: List<PublicationFollowUpRequest> = emptyList(),
 ) {
     fun toScheduleMode(): ScheduleMode = ScheduleMode.valueOf(scheduleMode)
 }

@@ -1,0 +1,130 @@
+databaseChangeLog:
+  - changeSet:
+      id: publishing-031-create-webhooks-and-workspace-api-keys
+      author: yacosta738
+      context: "@uuid-native-identifiers"
+      changes:
+        - createTable:
+            tableName: publishing_webhooks
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_publishing_webhooks
+                    nullable: false
+              - column:
+                  name: workspace_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_publishing_webhooks_workspace
+                    referencedTableName: workspaces
+                    referencedColumnNames: id
+                    deleteCascade: true
+              - column:
+                  name: name
+                  type: varchar(120)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: target_url
+                  type: varchar(2048)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: signing_secret
+                  type: varchar(256)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: events
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: active
+                  type: boolean
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: publishing_webhooks
+            indexName: idx_publishing_webhooks_workspace
+            columns:
+              - column:
+                  name: workspace_id
+        - createTable:
+            tableName: workspace_api_keys
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_workspace_api_keys
+                    nullable: false
+              - column:
+                  name: workspace_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_workspace_api_keys_workspace
+                    referencedTableName: workspaces
+                    referencedColumnNames: id
+                    deleteCascade: true
+              - column:
+                  name: principal_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(120)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: key_prefix
+                  type: varchar(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: key_hash
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uq_workspace_api_keys_key_hash
+              - column:
+                  name: revoked_at
+                  type: timestamp with time zone
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: workspace_api_keys
+            indexName: idx_workspace_api_keys_workspace
+            columns:
+              - column:
+                  name: workspace_id
+      rollback:
+        - dropTable:
+            tableName: workspace_api_keys
+        - dropTable:
+            tableName: publishing_webhooks

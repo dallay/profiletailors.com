@@ -268,6 +268,58 @@ test.describe('Accessibility', () => {
   });
 });
 
+test.describe('Demo Workspace', () => {
+  test('shows the sample workspace and opens drafts in English', async ({ page }) => {
+    await dismissConsentBanner(page);
+    await page.goto('/');
+
+    await page.locator('a[href="#demo"]').first().click();
+    await expect(page).toHaveURL(/#demo$/);
+
+    const demo = page.locator('#demo');
+    await expect(demo).toBeVisible();
+    await expect(demo.getByText('Sample data — nothing here is published.')).toBeVisible();
+    await expect(demo.locator('article')).toHaveCount(3);
+
+    const firstCard = demo.locator('article').first();
+    const firstSummary = firstCard.locator('summary');
+    const firstBody = firstCard.locator('details p').first();
+
+    await expect(firstBody).toBeHidden();
+    await firstSummary.click();
+    await expect(firstBody).toBeVisible();
+    await expect(firstSummary.getByText('Hide draft')).toBeVisible();
+    await firstSummary.click();
+    await expect(firstBody).toBeHidden();
+    await expect(firstSummary.getByText('View draft')).toBeVisible();
+  });
+
+  test('shows the sample workspace and opens drafts in Spanish', async ({ page }) => {
+    await dismissConsentBanner(page);
+    await page.goto('/es/');
+
+    await page.locator('a[href="#demo"]').first().click();
+    await expect(page).toHaveURL(/#demo$/);
+
+    const demo = page.locator('#demo');
+    await expect(demo).toBeVisible();
+    await expect(demo.getByText('Datos de ejemplo — aquí no se publica nada.')).toBeVisible();
+    await expect(demo.locator('article')).toHaveCount(3);
+
+    const firstCard = demo.locator('article').first();
+    const firstSummary = firstCard.locator('summary');
+    const firstBody = firstCard.locator('details p').first();
+
+    await expect(firstBody).toBeHidden();
+    await firstSummary.click();
+    await expect(firstBody).toBeVisible();
+    await expect(firstSummary.getByText('Ocultar borrador')).toBeVisible();
+    await firstSummary.click();
+    await expect(firstBody).toBeHidden();
+    await expect(firstSummary.getByText('Ver borrador')).toBeVisible();
+  });
+});
+
 test.describe('Performance', () => {
   test('should load within reasonable time', async ({ page }) => {
     await dismissConsentBanner(page);

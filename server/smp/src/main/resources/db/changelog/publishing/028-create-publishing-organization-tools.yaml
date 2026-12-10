@@ -1,0 +1,202 @@
+databaseChangeLog:
+  - changeSet:
+      id: publishing-028-create-publishing-organization-tools
+      author: yacosta738
+      context: "@uuid-native-identifiers"
+      changes:
+        - createTable:
+            tableName: publishing_channel_sets
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_publishing_channel_sets
+                    nullable: false
+              - column:
+                  name: workspace_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_publishing_channel_sets_workspace
+                    referencedTableName: workspaces
+                    referencedColumnNames: id
+                    deleteCascade: true
+              - column:
+                  name: name
+                  type: varchar(120)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: publishing_channel_sets
+            indexName: idx_publishing_channel_sets_workspace
+            columns:
+              - column:
+                  name: workspace_id
+        - createTable:
+            tableName: publishing_channel_set_members
+            columns:
+              - column:
+                  name: channel_set_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_channel_set_members_set
+                    referencedTableName: publishing_channel_sets
+                    referencedColumnNames: id
+                    deleteCascade: true
+              - column:
+                  name: social_account_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_channel_set_members_account
+                    referencedTableName: social_accounts
+                    referencedColumnNames: id
+                    deleteCascade: true
+        - addPrimaryKey:
+            tableName: publishing_channel_set_members
+            columnNames: channel_set_id, social_account_id
+            constraintName: pk_publishing_channel_set_members
+        - createTable:
+            tableName: publishing_signatures
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_publishing_signatures
+                    nullable: false
+              - column:
+                  name: workspace_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_publishing_signatures_workspace
+                    referencedTableName: workspaces
+                    referencedColumnNames: id
+                    deleteCascade: true
+              - column:
+                  name: name
+                  type: varchar(120)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: body_text
+                  type: text
+                  constraints:
+                    nullable: false
+              - column:
+                  name: is_default
+                  type: boolean
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: publishing_signatures
+            indexName: idx_publishing_signatures_workspace
+            columns:
+              - column:
+                  name: workspace_id
+        - createTable:
+            tableName: publishing_tags
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_publishing_tags
+                    nullable: false
+              - column:
+                  name: workspace_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_publishing_tags_workspace
+                    referencedTableName: workspaces
+                    referencedColumnNames: id
+                    deleteCascade: true
+              - column:
+                  name: name
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: color
+                  type: varchar(16)
+                  defaultValue: "#6366f1"
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  defaultValueComputed: CURRENT_TIMESTAMP
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: publishing_tags
+            columnNames: workspace_id, name
+            constraintName: uq_publishing_tags_workspace_name
+        - createTable:
+            tableName: publication_tags
+            columns:
+              - column:
+                  name: publication_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_publication_tags_publication
+                    referencedTableName: publications
+                    referencedColumnNames: id
+                    deleteCascade: true
+              - column:
+                  name: tag_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_publication_tags_tag
+                    referencedTableName: publishing_tags
+                    referencedColumnNames: id
+                    deleteCascade: true
+        - addPrimaryKey:
+            tableName: publication_tags
+            columnNames: publication_id, tag_id
+            constraintName: pk_publication_tags
+      rollback:
+        - dropTable:
+            tableName: publication_tags
+        - dropTable:
+            tableName: publishing_tags
+        - dropTable:
+            tableName: publishing_signatures
+        - dropTable:
+            tableName: publishing_channel_set_members
+        - dropTable:
+            tableName: publishing_channel_sets
