@@ -30,7 +30,7 @@ function stripInlineMarkdown(text: string): string {
     .replace(/`([^`]+)`/g, '$1')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/\*([^*]+)\*/g, '$1')
-    .replace(/\[([^\]\r\n]+)\]\(([^)\s]+)\)/g, '$1')
+    .replace(/\[([^[\]\r\n]+)\]\(([^)\s]+)\)/g, '$1')
     .trim()
 }
 
