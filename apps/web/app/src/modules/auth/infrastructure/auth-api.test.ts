@@ -77,7 +77,7 @@ describe('login', () => {
 
     expect(result).toEqual(tokens)
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://localhost:7638/api/auth/login',
+      '/api/auth/login',
       expect.objectContaining({
         method: 'POST',
         credentials: 'include',
@@ -266,7 +266,7 @@ describe('register', () => {
 
     expect(result).toEqual(tokens)
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://localhost:7638/api/auth/register',
+      '/api/auth/register',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({
@@ -387,7 +387,7 @@ describe('getCurrentUserProfile', () => {
 
     expect(result).toEqual(profile)
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://localhost:7638/api/auth/me',
+      '/api/auth/me',
       expect.objectContaining({
         method: 'GET',
         headers: expect.objectContaining({
@@ -428,7 +428,7 @@ describe('resendVerification', () => {
     await expect(resendVerification('user@example.com')).resolves.toBeUndefined()
 
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://localhost:7638/api/auth/resend-verification',
+      '/api/auth/resend-verification',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ email: 'user@example.com' }),
@@ -454,7 +454,7 @@ describe('password recovery', () => {
     await expect(requestPasswordReset('user@example.com')).resolves.toBeUndefined()
 
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://localhost:7638/api/auth/forgot-password',
+      '/api/auth/forgot-password',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ email: 'user@example.com' }),
@@ -474,7 +474,7 @@ describe('password recovery', () => {
     ).resolves.toBeUndefined()
 
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://localhost:7638/api/auth/reset-password',
+      '/api/auth/reset-password',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ token: 'opaque-capability', newPassword: 'NewPassword123!' }),
@@ -648,7 +648,7 @@ describe('createApiFetch', () => {
     // First call should have used the old token
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
-      'http://localhost:7638/api/posts/1',
+      '/api/posts/1',
       expect.objectContaining({
         headers: expect.objectContaining({ Authorization: 'Bearer expired-token' }),
       }),
@@ -656,7 +656,7 @@ describe('createApiFetch', () => {
     // Second call should have used the new token
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      'http://localhost:7638/api/posts/1',
+      '/api/posts/1',
       expect.objectContaining({
         headers: expect.objectContaining({ Authorization: 'Bearer new-access-token' }),
       }),
@@ -851,7 +851,7 @@ describe('createApiFetch', () => {
 
     expect(response).toBeInstanceOf(Response)
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://localhost:7638/api/publishing/channels/events',
+      '/api/publishing/channels/events',
       expect.objectContaining({
         method: 'GET',
         headers: expect.objectContaining({
@@ -932,11 +932,9 @@ describe('resolveApiUrl', () => {
     mockImportMetaEnv({})
   })
 
-  it('prepends the default API base URL to an absolute path', () => {
+  it('uses the same-origin proxy when the API base URL is unset in development', () => {
     delete process.env.VITE_API_BASE_URL
-    expect(resolveApiUrl('/api/media/assets/abc')).toBe(
-      'http://localhost:7638/api/media/assets/abc',
-    )
+    expect(resolveApiUrl('/api/media/assets/abc')).toBe('/api/media/assets/abc')
   })
 
   it('returns the path unchanged when it does not start with /', () => {
@@ -1214,7 +1212,7 @@ describe('verifyEmail', () => {
 
     expect(result).toEqual(tokens)
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://localhost:7638/api/auth/verify-email',
+      '/api/auth/verify-email',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ token: 'token-123' }),
@@ -1245,7 +1243,7 @@ describe('fetchPublicCapabilities', () => {
 
     expect(result).toEqual(capabilities)
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://localhost:7638/api/capabilities/public',
+      '/api/capabilities/public',
       expect.objectContaining({
         method: 'GET',
         credentials: 'include',
@@ -1311,7 +1309,7 @@ describe('fetchWorkspaces', () => {
 
     expect(result).toEqual(workspaces)
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://localhost:7638/api/tenancy/workspaces',
+      '/api/tenancy/workspaces',
       expect.objectContaining({
         method: 'GET',
         credentials: 'include',
@@ -1366,12 +1364,12 @@ describe('createWorkspace', () => {
     expect(result).toEqual(created)
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
-      'http://localhost:7638/api/auth/csrf',
+      '/api/auth/csrf',
       expect.objectContaining({ credentials: 'include' }),
     )
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      'http://localhost:7638/api/tenancy/workspaces',
+      '/api/tenancy/workspaces',
       expect.objectContaining({
         method: 'POST',
         credentials: 'include',

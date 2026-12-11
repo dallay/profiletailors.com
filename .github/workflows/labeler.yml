@@ -10,6 +10,6 @@ permissions:
 
 jobs:
   label:
-    uses: dallay/common-actions/.github/workflows/pr-labeler.yml@5efa6a4c8865caf90a607cc5d5232564312048fd # v2.3.0
+    uses: dallay/common-actions/.github/workflows/pr-labeler.yml@86e865951b0d2f10b547318035f14da57f794703 # v2.9.5
     with:
       configuration-path: .github/labeler.yaml

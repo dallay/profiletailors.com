@@ -12,4 +12,4 @@ permissions:
 
 jobs:
   cleanup:
-    uses: dallay/common-actions/.github/workflows/cleanup-cache.yml@5efa6a4c8865caf90a607cc5d5232564312048fd # v2.3.0
+    uses: dallay/common-actions/.github/workflows/cleanup-cache.yml@86e865951b0d2f10b547318035f14da57f794703 # v2.9.5

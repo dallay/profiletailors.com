@@ -32,6 +32,7 @@ export default defineConfig(({ mode }) => {
   const sentryGitSha = process.env.GIT_SHA?.trim() || buildInfo.gitSha
   const sentryRelease = `app@${buildInfo.version}+${sentryGitSha}`
   const sentryEnabled = mode === 'production' && Boolean(environment.VITE_SENTRY_DSN?.trim())
+  const backendTarget = `http://localhost:${process.env.SMP_BACKEND_PORT || '7638'}`
 
   if (mode === 'production' && !sentryEnabled) {
     console.warn(
@@ -134,7 +135,15 @@ export default defineConfig(({ mode }) => {
       allowedHosts: ['.localhost', 'pt-app.localhost'],
       proxy: {
         '/api': {
-          target: `http://localhost:${process.env.SMP_BACKEND_PORT || '7638'}`,
+          target: backendTarget,
+          changeOrigin: true,
+        },
+        '/oauth2': {
+          target: backendTarget,
+          changeOrigin: true,
+        },
+        '/login/oauth2': {
+          target: backendTarget,
           changeOrigin: true,
         },
       },
