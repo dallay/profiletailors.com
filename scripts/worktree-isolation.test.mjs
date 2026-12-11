@@ -21,8 +21,33 @@ test('derives a valid isolated worktree identity', () => {
   assert.ok(context.worktreeId.length <= 63)
   assert.equal(context.composeProjectName, process.env.COMPOSE_PROJECT_NAME || context.worktreeId)
   assert.equal(context.runtimeDir, `${context.root}/.worktree`)
-  assert.match(context.appUrl, /^https:\/\/.+\.localhost$/)
-  assert.match(context.adminUrl, /^https:\/\/.+\.localhost$/)
+  assert.match(context.appUrl, /^https:\/\/.+\.localhost(?::\d+)?$/)
+  assert.match(context.adminUrl, /^https:\/\/.+\.localhost(?::\d+)?$/)
+})
+
+test('uses Portless-resolved origins for local OIDC and CORS defaults', () => {
+  const keys = ['SMP_PUBLIC_APP_URL', 'SMP_ADMIN_PUBLIC_ORIGIN']
+  const previous = new Map(keys.map((key) => [key, process.env[key]]))
+  for (const key of keys) delete process.env[key]
+
+  try {
+    const context = getWorktreeContext((_root, name, fallback) =>
+      name.endsWith('pt-app') || name.endsWith('pt-admin') ? `${fallback}:1355` : fallback,
+    )
+    const runtime = getRuntimeEnvironment(context)
+
+    assert.equal(context.appUrl, `https://${context.portlessNames.app}.localhost:1355`)
+    assert.equal(context.adminUrl, `https://${context.portlessNames.admin}.localhost:1355`)
+    assert.equal(runtime.SMP_PUBLIC_APP_URL, context.appUrl)
+    assert.equal(runtime.SMP_ADMIN_PUBLIC_ORIGIN, context.adminUrl)
+    assert.ok(context.corsOrigins.includes(context.appUrl))
+    assert.ok(context.corsOrigins.includes(context.adminUrl))
+  } finally {
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  }
 })
 
 test('exports worktree runtime and dynamic Compose defaults', () => {
@@ -62,9 +87,18 @@ test('exports worktree runtime and dynamic Compose defaults', () => {
     assert.equal(runtime.WIREMOCK_HOST_PORT, context.wiremockHostPort)
     assert.equal(runtime.SMP_THREADS_API_BASE_URL, `http://localhost:${context.wiremockHostPort}`)
     assert.equal(runtime.SMP_LINKEDIN_API_BASE_URL, `http://localhost:${context.wiremockHostPort}`)
-    assert.equal(runtime.SMP_LINKEDIN_PUBLISHING_API_BASE_URL, `http://localhost:${context.wiremockHostPort}`)
-    assert.equal(runtime.SMP_LINKEDIN_AUTHORIZATION_BASE_URL, `http://localhost:${context.wiremockHostPort}/oauth/v2/authorization`)
-    assert.equal(runtime.SMP_LINKEDIN_TOKEN_BASE_URL, `http://localhost:${context.wiremockHostPort}/oauth/v2/accessToken`)
+    assert.equal(
+      runtime.SMP_LINKEDIN_PUBLISHING_API_BASE_URL,
+      `http://localhost:${context.wiremockHostPort}`,
+    )
+    assert.equal(
+      runtime.SMP_LINKEDIN_AUTHORIZATION_BASE_URL,
+      `http://localhost:${context.wiremockHostPort}/oauth/v2/authorization`,
+    )
+    assert.equal(
+      runtime.SMP_LINKEDIN_TOKEN_BASE_URL,
+      `http://localhost:${context.wiremockHostPort}/oauth/v2/accessToken`,
+    )
   } finally {
     for (const [key, value] of previousLinkedinBaseUrls) {
       if (value === undefined) delete process.env[key]
@@ -102,7 +136,7 @@ test('uses root env defaults without overriding process environment values', () 
   }
 })
 
-test('uses the root env CORS allow-list when the process environment omits it', () => {
+test('uses the root env CORS allow-list when the process environment is absent or blank', () => {
   const root = mkdtempSync(join(tmpdir(), 'profiletailors-cors-'))
   const runtimeDir = join(root, '.worktree')
   const context = {
@@ -125,6 +159,16 @@ test('uses the root env CORS allow-list when the process environment omits it', 
   delete process.env.SMP_CORS_ALLOWED_ORIGINS
 
   try {
+    assert.equal(
+      getRuntimeEnvironment(context).SMP_CORS_ALLOWED_ORIGINS,
+      'https://pt-app.localhost:1355,https://pt-admin.localhost:1355',
+    )
+    process.env.SMP_CORS_ALLOWED_ORIGINS = 'https://override.example'
+    assert.equal(
+      getRuntimeEnvironment(context).SMP_CORS_ALLOWED_ORIGINS,
+      'https://override.example',
+    )
+    process.env.SMP_CORS_ALLOWED_ORIGINS = ''
     assert.equal(
       getRuntimeEnvironment(context).SMP_CORS_ALLOWED_ORIGINS,
       'https://pt-app.localhost:1355,https://pt-admin.localhost:1355',

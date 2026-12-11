@@ -35,17 +35,47 @@ function rootPath(value, root) {
   return value.startsWith('/') ? value : resolve(root, value)
 }
 
-function envFileValue(root, key, fallback) {
-  if (process.env[key] !== undefined) return process.env[key]
+function portlessUrl(root, name, fallback) {
+  try {
+    const windows = process.platform === 'win32'
+    const command = windows ? 'pnpm' : resolve(root, 'node_modules/.bin/portless')
+    const args = windows ? ['exec', 'portless', 'get', name] : ['get', name]
+    const value = execFileSync(command, args, {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, PORTLESS_PREFIX: '' },
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 5000,
+    }).trim()
+    const url = new URL(value)
+    if (
+      url.protocol !== 'https:' ||
+      url.hostname !== `${name}.localhost` ||
+      url.pathname !== '/' ||
+      url.search ||
+      url.hash
+    ) {
+      return fallback
+    }
+    return url.origin
+  } catch {
+    return fallback
+  }
+}
+
+function envFileValue(root, key, fallback, allowBlank = true) {
+  const processValue = process.env[key]
+  if (processValue !== undefined && (allowBlank || processValue.trim() !== '')) return processValue
   const envFile = resolve(root, '.env')
   if (!existsSync(envFile)) return fallback
   const line = readFileSync(envFile, 'utf8')
     .split(/\r?\n/)
     .find((entry) => entry.trim().startsWith(`${key}=`))
-  return line ? line.slice(line.indexOf('=') + 1).trim() : fallback
+  const fileValue = line?.slice(line.indexOf('=') + 1).trim()
+  return fileValue !== undefined && (allowBlank || fileValue !== '') ? fileValue : fallback
 }
 
-export function getWorktreeContext() {
+export function getWorktreeContext(resolvePortlessUrl = portlessUrl) {
   const root = git(['rev-parse', '--show-toplevel'])
   const gitDir = rootPath(git(['rev-parse', '--git-dir']), root)
   const commonDir = rootPath(git(['rev-parse', '--git-common-dir']), root)
@@ -59,8 +89,8 @@ export function getWorktreeContext() {
   const appName = label ? `${label}.pt-app` : 'pt-app'
   const adminName = label ? `${label}.pt-admin` : 'pt-admin'
   const marketingName = label ? `${label}.profiletailors` : 'profiletailors'
-  const appUrl = `https://${appName}.localhost`
-  const adminUrl = `https://${adminName}.localhost`
+  const appUrl = resolvePortlessUrl(root, appName, `https://${appName}.localhost`)
+  const adminUrl = resolvePortlessUrl(root, adminName, `https://${adminName}.localhost`)
   const marketingUrl = `https://${marketingName}.localhost`
 
   return {
@@ -69,7 +99,8 @@ export function getWorktreeContext() {
     linked,
     worktreeId,
     composeProjectName: process.env.COMPOSE_PROJECT_NAME || worktreeId,
-    wiremockHostPort: process.env.WIREMOCK_HOST_PORT || envFileValue(root, 'WIREMOCK_HOST_PORT', '8089'),
+    wiremockHostPort:
+      process.env.WIREMOCK_HOST_PORT || envFileValue(root, 'WIREMOCK_HOST_PORT', '8089'),
     portLeaseFile: resolve(tmpdir(), 'profiletailors-worktree-port-leases.json'),
     runtimeDir,
     runDir: resolve(runtimeDir, 'run'),
@@ -114,14 +145,27 @@ export function getRuntimeEnvironment(context = getWorktreeContext(), overrides 
       context.root,
       'SMP_CORS_ALLOWED_ORIGINS',
       context.corsOrigins.join(','),
+      false,
     ),
     SMP_PUBLIC_APP_URL: process.env.SMP_PUBLIC_APP_URL || context.appUrl,
+    SMP_ADMIN_PUBLIC_ORIGIN: process.env.SMP_ADMIN_PUBLIC_ORIGIN || context.adminUrl,
     WIREMOCK_HOST_PORT: context.wiremockHostPort,
-    SMP_THREADS_API_BASE_URL: envFileValue(context.root, 'SMP_THREADS_API_BASE_URL', `http://localhost:${context.wiremockHostPort}`),
-    SMP_LINKEDIN_API_BASE_URL: process.env.SMP_LINKEDIN_API_BASE_URL || `http://localhost:${context.wiremockHostPort}`,
-    SMP_LINKEDIN_PUBLISHING_API_BASE_URL: process.env.SMP_LINKEDIN_PUBLISHING_API_BASE_URL || `http://localhost:${context.wiremockHostPort}`,
-    SMP_LINKEDIN_AUTHORIZATION_BASE_URL: process.env.SMP_LINKEDIN_AUTHORIZATION_BASE_URL || `http://localhost:${context.wiremockHostPort}/oauth/v2/authorization`,
-    SMP_LINKEDIN_TOKEN_BASE_URL: process.env.SMP_LINKEDIN_TOKEN_BASE_URL || `http://localhost:${context.wiremockHostPort}/oauth/v2/accessToken`,
+    SMP_THREADS_API_BASE_URL: envFileValue(
+      context.root,
+      'SMP_THREADS_API_BASE_URL',
+      `http://localhost:${context.wiremockHostPort}`,
+    ),
+    SMP_LINKEDIN_API_BASE_URL:
+      process.env.SMP_LINKEDIN_API_BASE_URL || `http://localhost:${context.wiremockHostPort}`,
+    SMP_LINKEDIN_PUBLISHING_API_BASE_URL:
+      process.env.SMP_LINKEDIN_PUBLISHING_API_BASE_URL ||
+      `http://localhost:${context.wiremockHostPort}`,
+    SMP_LINKEDIN_AUTHORIZATION_BASE_URL:
+      process.env.SMP_LINKEDIN_AUTHORIZATION_BASE_URL ||
+      `http://localhost:${context.wiremockHostPort}/oauth/v2/authorization`,
+    SMP_LINKEDIN_TOKEN_BASE_URL:
+      process.env.SMP_LINKEDIN_TOKEN_BASE_URL ||
+      `http://localhost:${context.wiremockHostPort}/oauth/v2/accessToken`,
     SMP_STORAGE_LOCAL_BASE_PATH: process.env.SMP_STORAGE_LOCAL_BASE_PATH || context.storageDir,
     LOGGING_FILE_NAME: process.env.LOGGING_FILE_NAME || resolve(context.logDir, 'smp.log'),
     SMP_BACKEND_PORT: process.env.SMP_BACKEND_PORT || backendEnvironment.SMP_BACKEND_PORT,
