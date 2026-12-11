@@ -122,8 +122,8 @@ test('keeps configured local origins in CORS when Portless lookup fails', () => 
 
     assert.equal(context.appUrl, appUrl)
     assert.equal(context.adminUrl, adminUrl)
-    assert.ok(context.corsOrigins.includes(appUrl))
-    assert.ok(context.corsOrigins.includes(adminUrl))
+    assert.ok(context.corsOrigins.some((origin) => origin === appUrl))
+    assert.ok(context.corsOrigins.some((origin) => origin === adminUrl))
   } finally {
     for (const [key, value] of previous) {
       if (value === undefined) delete process.env[key]
