@@ -117,6 +117,14 @@ The root `portless.json` provides additional name resolution for the monorepo:
 }
 ```
 
+### Backend origin overrides
+
+The local backend uses `SMP_PUBLIC_APP_URL` and `SMP_ADMIN_PUBLIC_ORIGIN` for callback and origin
+configuration. The worktree launcher selects a non-blank process environment value first, then a
+non-blank value from `server/smp/.env`, then the URL resolved by Portless. The selected dashboard
+and admin origins also populate the default CORS allow-list. If you set `SMP_CORS_ALLOWED_ORIGINS`
+explicitly, include each browser origin and its assigned port.
+
 ### Useful commands
 
 | Command                             | Description                                     |

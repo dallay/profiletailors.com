@@ -12,7 +12,9 @@ import com.profiletailors.spring.boot.bus.event.EventEmitter
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.springframework.boot.env.YamlPropertySourceLoader
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
+import org.springframework.core.io.ClassPathResource
 
 class IdentityEventConfigurationTest {
 
@@ -66,6 +68,76 @@ class IdentityEventConfigurationTest {
                 )
 
                 assertThat(emailProperties.publicAppUrl).isEqualTo("https://custom.profiletailors.test")
+            }
+    }
+
+    @Test
+    fun `dev configuration resolves the local dashboard origin for backend redirects`() {
+        runner
+            .withInitializer { context ->
+                YamlPropertySourceLoader()
+                    .load("application-dev", ClassPathResource("application-dev.yaml"))
+                    .forEach { context.environment.propertySources.addLast(it) }
+            }
+            .withPropertyValues("SMP_PUBLIC_APP_URL=https://pt-app.localhost:1355")
+            .run { context ->
+                val emailProperties = context.getBean(
+                    com.profiletailors.smp.identity.infrastructure.email.EmailProperties::class.java,
+                )
+
+                assertThat(emailProperties.publicAppUrl).isEqualTo("https://pt-app.localhost:1355")
+            }
+    }
+
+    @Test
+    fun `dev oauth callbacks use the configured local app and admin origins`() {
+        runner
+            .withInitializer { context ->
+                YamlPropertySourceLoader()
+                    .load("application-dev", ClassPathResource("application-dev.yaml"))
+                    .forEach { context.environment.propertySources.addLast(it) }
+            }
+            .withPropertyValues(
+                "SMP_PUBLIC_APP_URL=https://pt-app.localhost:1355",
+                "SMP_ADMIN_PUBLIC_ORIGIN=https://pt-admin.localhost:1355",
+            )
+            .run { context ->
+                assertThat(
+                    context.environment.getProperty(
+                        "spring.security.oauth2.client.registration.pt-app.redirect-uri",
+                    ),
+                ).isEqualTo("https://pt-app.localhost:1355/login/oauth2/code/pt-app")
+                assertThat(
+                    context.environment.getProperty(
+                        "spring.security.oauth2.client.registration.pt-admin.redirect-uri",
+                    ),
+                ).isEqualTo("https://pt-admin.localhost:1355/login/oauth2/code/pt-admin")
+            }
+    }
+
+    @Test
+    fun `production oauth callbacks remain on the production api origin`() {
+        runner
+            .withInitializer { context ->
+                YamlPropertySourceLoader()
+                    .load("application", ClassPathResource("application.yaml"))
+                    .forEach { context.environment.propertySources.addLast(it) }
+            }
+            .withPropertyValues(
+                "SMP_PUBLIC_APP_URL=https://pt-app.localhost:1355",
+                "SMP_ADMIN_PUBLIC_ORIGIN=https://pt-admin.localhost:1355",
+            )
+            .run { context ->
+                assertThat(
+                    context.environment.getProperty(
+                        "spring.security.oauth2.client.registration.pt-app.redirect-uri",
+                    ),
+                ).isEqualTo("https://api.profiletailors.com/login/oauth2/code/pt-app")
+                assertThat(
+                    context.environment.getProperty(
+                        "spring.security.oauth2.client.registration.pt-admin.redirect-uri",
+                    ),
+                ).isEqualTo("https://api.profiletailors.com/login/oauth2/code/pt-admin")
             }
     }
 
