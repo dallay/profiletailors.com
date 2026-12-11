@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import test from 'node:test'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -9,6 +10,7 @@ import {
   getComposeEnvironment,
   getRuntimeEnvironment,
   getWorktreeContext,
+  portlessUrl,
   releaseEphemeralPort,
   reserveEphemeralPort,
 } from './worktree-context.mjs'
@@ -42,6 +44,86 @@ test('uses Portless-resolved origins for local OIDC and CORS defaults', () => {
     assert.equal(runtime.SMP_ADMIN_PUBLIC_ORIGIN, context.adminUrl)
     assert.ok(context.corsOrigins.includes(context.appUrl))
     assert.ok(context.corsOrigins.includes(context.adminUrl))
+  } finally {
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  }
+})
+
+test('uses the quoted Windows Portless shim and returns the fallback on failure', () => {
+  const root = join(tmpdir(), 'profile tailors worktree')
+  const fallback = 'https://pt-app.localhost'
+  let invocation
+  const url = portlessUrl(root, 'pt-app', fallback, 'win32', (command, args, options) => {
+    invocation = { command, args, options }
+    return 'https://pt-app.localhost:1355\n'
+  })
+
+  assert.equal(url, 'https://pt-app.localhost:1355')
+  assert.equal(invocation.command, `"${join(root, 'node_modules', '.bin', 'portless.cmd')}"`)
+  assert.deepEqual(invocation.args, ['get', 'pt-app'])
+  assert.equal(invocation.options.shell, true)
+  assert.equal(
+    portlessUrl(root, 'pt-app', fallback, 'win32', () => {
+      throw new Error('Portless is unavailable')
+    }),
+    fallback,
+  )
+})
+
+test('keeps fallback origins in CORS when Portless lookup fails without overrides', () => {
+  const root = mkdtempSync(join(tmpdir(), 'profiletailors-portless-fallback-'))
+  const originalRoot = process.cwd()
+  const keys = ['SMP_PUBLIC_APP_URL', 'SMP_ADMIN_PUBLIC_ORIGIN']
+  const previous = new Map(keys.map((key) => [key, process.env[key]]))
+
+  try {
+    for (const key of keys) delete process.env[key]
+    execFileSync('git', ['init', '--quiet'], { cwd: root, stdio: 'ignore' })
+    process.chdir(root)
+
+    const context = getWorktreeContext((worktreeRoot, name, fallback) =>
+      portlessUrl(worktreeRoot, name, fallback, 'darwin', () => {
+        throw new Error('Portless is unavailable')
+      }),
+    )
+
+    assert.equal(context.appUrl, `https://${context.portlessNames.app}.localhost`)
+    assert.equal(context.adminUrl, `https://${context.portlessNames.admin}.localhost`)
+    assert.ok(context.corsOrigins.includes(context.appUrl))
+    assert.ok(context.corsOrigins.includes(context.adminUrl))
+    assert.ok(!context.corsOrigins.includes(`${context.appUrl}:1355`))
+  } finally {
+    process.chdir(originalRoot)
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('keeps configured local origins in CORS when Portless lookup fails', () => {
+  const keys = ['SMP_PUBLIC_APP_URL', 'SMP_ADMIN_PUBLIC_ORIGIN']
+  const previous = new Map(keys.map((key) => [key, process.env[key]]))
+  const appUrl = 'https://pt-app.localhost:1355'
+  const adminUrl = 'https://pt-admin.localhost:1355'
+  process.env.SMP_PUBLIC_APP_URL = appUrl
+  process.env.SMP_ADMIN_PUBLIC_ORIGIN = adminUrl
+
+  try {
+    const context = getWorktreeContext((root, name, fallback) =>
+      portlessUrl(root, name, fallback, 'darwin', () => {
+        throw new Error('Portless is unavailable')
+      }),
+    )
+
+    assert.equal(context.appUrl, appUrl)
+    assert.equal(context.adminUrl, adminUrl)
+    assert.ok(context.corsOrigins.includes(appUrl))
+    assert.ok(context.corsOrigins.includes(adminUrl))
   } finally {
     for (const [key, value] of previous) {
       if (value === undefined) delete process.env[key]
@@ -132,6 +214,40 @@ test('uses root env defaults without overriding process environment values', () 
   } finally {
     if (previous === undefined) delete process.env.SMP_THREADS_API_BASE_URL
     else process.env.SMP_THREADS_API_BASE_URL = previous
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('uses the backend env file for public origins without overriding process values', () => {
+  const root = mkdtempSync(join(tmpdir(), 'profiletailors-backend-env-'))
+  const backendEnvDir = join(root, 'server', 'smp')
+  const runtimeDir = join(root, '.worktree')
+  const envFileValue = 'https://pt-admin.localhost:7443'
+  const processValue = 'https://pt-admin.override.localhost'
+  const previous = process.env.SMP_ADMIN_PUBLIC_ORIGIN
+  mkdirSync(backendEnvDir, { recursive: true })
+  writeFileSync(join(backendEnvDir, '.env'), `SMP_ADMIN_PUBLIC_ORIGIN=${envFileValue}\n`)
+  delete process.env.SMP_ADMIN_PUBLIC_ORIGIN
+
+  const context = {
+    root,
+    runtimeDir,
+    runDir: join(runtimeDir, 'run'),
+    logDir: join(runtimeDir, 'logs'),
+    storageDir: join(runtimeDir, 'storage'),
+    worktreeId: 'pt-backend-env',
+    composeProjectName: 'pt-backend-env',
+    adminUrl: 'https://pt-admin.localhost',
+    corsOrigins: ['https://pt-admin.localhost'],
+  }
+
+  try {
+    assert.equal(getRuntimeEnvironment(context).SMP_ADMIN_PUBLIC_ORIGIN, envFileValue)
+    process.env.SMP_ADMIN_PUBLIC_ORIGIN = processValue
+    assert.equal(getRuntimeEnvironment(context).SMP_ADMIN_PUBLIC_ORIGIN, processValue)
+  } finally {
+    if (previous === undefined) delete process.env.SMP_ADMIN_PUBLIC_ORIGIN
+    else process.env.SMP_ADMIN_PUBLIC_ORIGIN = previous
     rmSync(root, { recursive: true, force: true })
   }
 })

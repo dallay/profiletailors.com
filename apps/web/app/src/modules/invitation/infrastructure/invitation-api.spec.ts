@@ -62,7 +62,7 @@ describe('acceptInvitationRequest', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(2)
     const { url, init } = getFetchArgs(fetchMock)
-    expect(url).toBe('http://localhost:7638/api/invitations/accept')
+    expect(url).toBe('/api/invitations/accept')
     expect(init.method).toBe('POST')
     expect(init.credentials).toBe('include')
     expect(init.headers).toMatchObject({
@@ -311,7 +311,7 @@ describe('acceptInvitationRequest', () => {
     await acceptInvitationRequest('tok')
 
     expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('http://localhost:7638/api/auth/csrf')
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/auth/csrf')
     const { init } = getFetchArgs(fetchMock, 1)
     const headers = new Headers(init.headers)
     expect(init.credentials).toBe('include')

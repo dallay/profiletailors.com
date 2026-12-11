@@ -2,6 +2,14 @@ sentry:
   enabled: false
 
 spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          pt-app:
+            redirect-uri: ${SMP_PUBLIC_APP_URL:https://pt-app.localhost}/login/oauth2/code/pt-app
+          pt-admin:
+            redirect-uri: ${SMP_ADMIN_PUBLIC_ORIGIN:https://pt-admin.localhost}/login/oauth2/code/pt-admin
   config:
     activate:
       on-profile: dev

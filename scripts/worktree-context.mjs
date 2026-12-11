@@ -35,16 +35,24 @@ function rootPath(value, root) {
   return value.startsWith('/') ? value : resolve(root, value)
 }
 
-function portlessUrl(root, name, fallback) {
+export function portlessUrl(
+  root,
+  name,
+  fallback,
+  platform = process.platform,
+  execute = execFileSync,
+) {
   try {
-    const windows = process.platform === 'win32'
-    const command = windows ? 'pnpm' : resolve(root, 'node_modules/.bin/portless')
-    const args = windows ? ['exec', 'portless', 'get', name] : ['get', name]
-    const value = execFileSync(command, args, {
+    const windows = platform === 'win32'
+    const command = windows
+      ? `"${resolve(root, 'node_modules/.bin/portless.cmd')}"`
+      : resolve(root, 'node_modules/.bin/portless')
+    const value = execute(command, ['get', name], {
       cwd: root,
       encoding: 'utf8',
       env: { ...process.env, PORTLESS_PREFIX: '' },
       stdio: ['ignore', 'pipe', 'ignore'],
+      shell: windows,
       timeout: 5000,
     }).trim()
     const url = new URL(value)
@@ -89,8 +97,13 @@ export function getWorktreeContext(resolvePortlessUrl = portlessUrl) {
   const appName = label ? `${label}.pt-app` : 'pt-app'
   const adminName = label ? `${label}.pt-admin` : 'pt-admin'
   const marketingName = label ? `${label}.profiletailors` : 'profiletailors'
-  const appUrl = resolvePortlessUrl(root, appName, `https://${appName}.localhost`)
-  const adminUrl = resolvePortlessUrl(root, adminName, `https://${adminName}.localhost`)
+  const backendEnvDirectory = resolve(root, 'server/smp')
+  const appUrl =
+    envFileValue(backendEnvDirectory, 'SMP_PUBLIC_APP_URL', '', false) ||
+    resolvePortlessUrl(root, appName, `https://${appName}.localhost`)
+  const adminUrl =
+    envFileValue(backendEnvDirectory, 'SMP_ADMIN_PUBLIC_ORIGIN', '', false) ||
+    resolvePortlessUrl(root, adminName, `https://${adminName}.localhost`)
   const marketingUrl = `https://${marketingName}.localhost`
 
   return {
@@ -147,8 +160,18 @@ export function getRuntimeEnvironment(context = getWorktreeContext(), overrides 
       context.corsOrigins.join(','),
       false,
     ),
-    SMP_PUBLIC_APP_URL: process.env.SMP_PUBLIC_APP_URL || context.appUrl,
-    SMP_ADMIN_PUBLIC_ORIGIN: process.env.SMP_ADMIN_PUBLIC_ORIGIN || context.adminUrl,
+    SMP_PUBLIC_APP_URL: envFileValue(
+      resolve(context.root, 'server/smp'),
+      'SMP_PUBLIC_APP_URL',
+      context.appUrl,
+      false,
+    ),
+    SMP_ADMIN_PUBLIC_ORIGIN: envFileValue(
+      resolve(context.root, 'server/smp'),
+      'SMP_ADMIN_PUBLIC_ORIGIN',
+      context.adminUrl,
+      false,
+    ),
     WIREMOCK_HOST_PORT: context.wiremockHostPort,
     SMP_THREADS_API_BASE_URL: envFileValue(
       context.root,

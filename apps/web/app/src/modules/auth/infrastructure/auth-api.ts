@@ -103,12 +103,10 @@ function apiError(
 
 function resolveApiBaseUrl(): string {
   const envValue = import.meta.env.VITE_API_BASE_URL
-  // When VITE_API_BASE_URL is absent, falls back to localhost for backwards compat.
-  // When explicitly set to '', returns same-origin (Vite proxy in development).
   if (typeof envValue === 'string') {
     return envValue
   }
-  return 'http://localhost:7638'
+  return import.meta.env.DEV ? '' : 'http://localhost:7638'
 }
 
 export function resolveApiUrl(path: string): string {
