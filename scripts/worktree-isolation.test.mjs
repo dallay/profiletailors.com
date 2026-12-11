@@ -16,40 +16,108 @@ import {
 } from './worktree-context.mjs'
 import { removeProcessRecord, writeProcessRecord } from './process-supervisor.mjs'
 
-test('derives a valid isolated worktree identity', () => {
-  const context = getWorktreeContext()
-
-  assert.match(context.worktreeId, /^pt-[a-z0-9-]+$/)
-  assert.ok(context.worktreeId.length <= 63)
-  assert.equal(context.composeProjectName, process.env.COMPOSE_PROJECT_NAME || context.worktreeId)
-  assert.equal(context.runtimeDir, `${context.root}/.worktree`)
-  assert.match(context.appUrl, /^https:\/\/.+\.localhost(?::\d+)?$/)
-  assert.match(context.adminUrl, /^https:\/\/.+\.localhost(?::\d+)?$/)
-})
-
-test('uses Portless-resolved origins for local OIDC and CORS defaults', () => {
-  const keys = ['SMP_PUBLIC_APP_URL', 'SMP_ADMIN_PUBLIC_ORIGIN']
+function withEnvironmentCleared(keys, callback) {
   const previous = new Map(keys.map((key) => [key, process.env[key]]))
   for (const key of keys) delete process.env[key]
 
   try {
-    const context = getWorktreeContext((_root, name, fallback) =>
-      name.endsWith('pt-app') || name.endsWith('pt-admin') ? `${fallback}:1355` : fallback,
-    )
-    const runtime = getRuntimeEnvironment(context)
-
-    assert.equal(context.appUrl, `https://${context.portlessNames.app}.localhost:1355`)
-    assert.equal(context.adminUrl, `https://${context.portlessNames.admin}.localhost:1355`)
-    assert.equal(runtime.SMP_PUBLIC_APP_URL, context.appUrl)
-    assert.equal(runtime.SMP_ADMIN_PUBLIC_ORIGIN, context.adminUrl)
-    assert.ok(context.corsOrigins.includes(context.appUrl))
-    assert.ok(context.corsOrigins.includes(context.adminUrl))
+    return callback()
   } finally {
     for (const [key, value] of previous) {
       if (value === undefined) delete process.env[key]
       else process.env[key] = value
     }
   }
+}
+
+function withIsolatedWorktree(callback) {
+  const root = mkdtempSync(join(tmpdir(), 'profiletailors-worktree-'))
+  const originalRoot = process.cwd()
+
+  try {
+    execFileSync('git', ['init', '--quiet'], { cwd: root, stdio: 'ignore' })
+    process.chdir(root)
+    return callback(root)
+  } finally {
+    process.chdir(originalRoot)
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
+test('derives a valid isolated worktree identity', () => {
+  const keys = ['SMP_PUBLIC_APP_URL', 'SMP_ADMIN_PUBLIC_ORIGIN']
+  withEnvironmentCleared(keys, () =>
+    withIsolatedWorktree(() => {
+      const context = getWorktreeContext((_root, _name, fallback) => fallback)
+
+      assert.match(context.worktreeId, /^pt-[a-z0-9-]+$/)
+      assert.ok(context.worktreeId.length <= 63)
+      assert.equal(
+        context.composeProjectName,
+        process.env.COMPOSE_PROJECT_NAME || context.worktreeId,
+      )
+      assert.equal(context.runtimeDir, `${context.root}/.worktree`)
+      assert.match(context.appUrl, /^https:\/\/.+\.localhost(?::\d+)?$/)
+      assert.match(context.adminUrl, /^https:\/\/.+\.localhost(?::\d+)?$/)
+    }),
+  )
+})
+
+test('uses Portless-resolved origins for local OIDC and CORS defaults', () => {
+  const keys = ['SMP_PUBLIC_APP_URL', 'SMP_ADMIN_PUBLIC_ORIGIN']
+  withEnvironmentCleared(keys, () =>
+    withIsolatedWorktree(() => {
+      const context = getWorktreeContext((_root, name, fallback) =>
+        name.endsWith('pt-app') || name.endsWith('pt-admin') ? `${fallback}:1355` : fallback,
+      )
+      const runtime = getRuntimeEnvironment(context)
+
+      assert.equal(context.appUrl, `https://${context.portlessNames.app}.localhost:1355`)
+      assert.equal(context.adminUrl, `https://${context.portlessNames.admin}.localhost:1355`)
+      assert.equal(runtime.SMP_PUBLIC_APP_URL, context.appUrl)
+      assert.equal(runtime.SMP_ADMIN_PUBLIC_ORIGIN, context.adminUrl)
+      assert.ok(context.corsOrigins.some((origin) => origin === context.appUrl))
+      assert.ok(context.corsOrigins.some((origin) => origin === context.adminUrl))
+    }),
+  )
+})
+
+test('normalizes trailing slashes from configured local OAuth origins', () => {
+  const keys = ['SMP_PUBLIC_APP_URL', 'SMP_ADMIN_PUBLIC_ORIGIN']
+  withEnvironmentCleared(keys, () =>
+    withIsolatedWorktree((root) => {
+      const backendEnvDirectory = join(root, 'server', 'smp')
+      mkdirSync(backendEnvDirectory, { recursive: true })
+      writeFileSync(
+        join(backendEnvDirectory, '.env'),
+        [
+          'SMP_PUBLIC_APP_URL=https://pt-app.localhost:1355/',
+          'SMP_ADMIN_PUBLIC_ORIGIN=https://pt-admin.localhost:1355/',
+        ].join('\n'),
+      )
+
+      const context = getWorktreeContext()
+      const runtime = getRuntimeEnvironment(context)
+
+      assert.equal(context.appUrl, 'https://pt-app.localhost:1355')
+      assert.equal(context.adminUrl, 'https://pt-admin.localhost:1355')
+      assert.equal(runtime.SMP_PUBLIC_APP_URL, context.appUrl)
+      assert.equal(runtime.SMP_ADMIN_PUBLIC_ORIGIN, context.adminUrl)
+      assert.ok(context.corsOrigins.some((origin) => origin === context.appUrl))
+      assert.ok(context.corsOrigins.some((origin) => origin === context.adminUrl))
+
+      process.env.SMP_PUBLIC_APP_URL = 'http://localhost:5173/'
+      process.env.SMP_ADMIN_PUBLIC_ORIGIN = 'https://pt-admin.localhost:1455/'
+
+      const processContext = getWorktreeContext()
+      const processRuntime = getRuntimeEnvironment(processContext)
+
+      assert.equal(processContext.appUrl, 'http://localhost:5173')
+      assert.equal(processContext.adminUrl, 'https://pt-admin.localhost:1455')
+      assert.equal(processRuntime.SMP_PUBLIC_APP_URL, processContext.appUrl)
+      assert.equal(processRuntime.SMP_ADMIN_PUBLIC_ORIGIN, processContext.adminUrl)
+    }),
+  )
 })
 
 test('uses the quoted Windows Portless shim and returns the fallback on failure', () => {
@@ -74,62 +142,46 @@ test('uses the quoted Windows Portless shim and returns the fallback on failure'
 })
 
 test('keeps fallback origins in CORS when Portless lookup fails without overrides', () => {
-  const root = mkdtempSync(join(tmpdir(), 'profiletailors-portless-fallback-'))
-  const originalRoot = process.cwd()
   const keys = ['SMP_PUBLIC_APP_URL', 'SMP_ADMIN_PUBLIC_ORIGIN']
-  const previous = new Map(keys.map((key) => [key, process.env[key]]))
 
-  try {
-    for (const key of keys) delete process.env[key]
-    execFileSync('git', ['init', '--quiet'], { cwd: root, stdio: 'ignore' })
-    process.chdir(root)
+  withEnvironmentCleared(keys, () =>
+    withIsolatedWorktree(() => {
+      const context = getWorktreeContext((worktreeRoot, name, fallback) =>
+        portlessUrl(worktreeRoot, name, fallback, 'darwin', () => {
+          throw new Error('Portless is unavailable')
+        }),
+      )
 
-    const context = getWorktreeContext((worktreeRoot, name, fallback) =>
-      portlessUrl(worktreeRoot, name, fallback, 'darwin', () => {
-        throw new Error('Portless is unavailable')
-      }),
-    )
-
-    assert.equal(context.appUrl, `https://${context.portlessNames.app}.localhost`)
-    assert.equal(context.adminUrl, `https://${context.portlessNames.admin}.localhost`)
-    assert.ok(context.corsOrigins.includes(context.appUrl))
-    assert.ok(context.corsOrigins.includes(context.adminUrl))
-    assert.ok(!context.corsOrigins.includes(`${context.appUrl}:1355`))
-  } finally {
-    process.chdir(originalRoot)
-    for (const [key, value] of previous) {
-      if (value === undefined) delete process.env[key]
-      else process.env[key] = value
-    }
-    rmSync(root, { recursive: true, force: true })
-  }
+      assert.equal(context.appUrl, `https://${context.portlessNames.app}.localhost`)
+      assert.equal(context.adminUrl, `https://${context.portlessNames.admin}.localhost`)
+      assert.ok(context.corsOrigins.some((origin) => origin === context.appUrl))
+      assert.ok(context.corsOrigins.some((origin) => origin === context.adminUrl))
+      assert.ok(!context.corsOrigins.includes(`${context.appUrl}:1355`))
+    }),
+  )
 })
 
 test('keeps configured local origins in CORS when Portless lookup fails', () => {
   const keys = ['SMP_PUBLIC_APP_URL', 'SMP_ADMIN_PUBLIC_ORIGIN']
-  const previous = new Map(keys.map((key) => [key, process.env[key]]))
   const appUrl = 'https://pt-app.localhost:1355'
   const adminUrl = 'https://pt-admin.localhost:1355'
-  process.env.SMP_PUBLIC_APP_URL = appUrl
-  process.env.SMP_ADMIN_PUBLIC_ORIGIN = adminUrl
+  withEnvironmentCleared(keys, () =>
+    withIsolatedWorktree(() => {
+      process.env.SMP_PUBLIC_APP_URL = appUrl
+      process.env.SMP_ADMIN_PUBLIC_ORIGIN = adminUrl
 
-  try {
-    const context = getWorktreeContext((root, name, fallback) =>
-      portlessUrl(root, name, fallback, 'darwin', () => {
-        throw new Error('Portless is unavailable')
-      }),
-    )
+      const context = getWorktreeContext((root, name, fallback) =>
+        portlessUrl(root, name, fallback, 'darwin', () => {
+          throw new Error('Portless is unavailable')
+        }),
+      )
 
-    assert.equal(context.appUrl, appUrl)
-    assert.equal(context.adminUrl, adminUrl)
-    assert.ok(context.corsOrigins.some((origin) => origin === appUrl))
-    assert.ok(context.corsOrigins.some((origin) => origin === adminUrl))
-  } finally {
-    for (const [key, value] of previous) {
-      if (value === undefined) delete process.env[key]
-      else process.env[key] = value
-    }
-  }
+      assert.equal(context.appUrl, appUrl)
+      assert.equal(context.adminUrl, adminUrl)
+      assert.ok(context.corsOrigins.some((origin) => origin === appUrl))
+      assert.ok(context.corsOrigins.some((origin) => origin === adminUrl))
+    }),
+  )
 })
 
 test('exports worktree runtime and dynamic Compose defaults', () => {
@@ -140,54 +192,39 @@ test('exports worktree runtime and dynamic Compose defaults', () => {
     'SMP_LINKEDIN_TOKEN_BASE_URL',
     'SMP_THREADS_API_BASE_URL',
   ]
-  const previousLinkedinBaseUrls = new Map(
-    linkedinBaseUrlKeys.map((key) => [key, process.env[key]]),
-  )
-  let root
-  try {
-    for (const key of linkedinBaseUrlKeys) delete process.env[key]
-    root = mkdtempSync(join(tmpdir(), 'profiletailors-worktree-'))
-    const originalContext = getWorktreeContext()
-    const context = {
-      ...originalContext,
-      root,
-      runtimeDir: join(root, '.worktree'),
-      runDir: join(root, '.worktree', 'run'),
-      logDir: join(root, '.worktree', 'logs'),
-      storageDir: join(root, '.worktree', 'storage'),
-    }
-    const runtime = getRuntimeEnvironment(context)
-    const compose = getComposeEnvironment(context)
+  withEnvironmentCleared(linkedinBaseUrlKeys, () =>
+    withIsolatedWorktree(() => {
+      const context = getWorktreeContext((_root, _name, fallback) => fallback)
+      const runtime = getRuntimeEnvironment(context)
+      const compose = getComposeEnvironment(context)
 
-    assert.equal(runtime.WORKTREE_ROOT, context.root)
-    assert.equal(runtime.WORKTREE_ID, context.worktreeId)
-    assert.equal(runtime.COMPOSE_PROJECT_NAME, context.composeProjectName)
-    assert.equal(compose.COMPOSE_PROJECT_NAME, context.composeProjectName)
-    assert.equal(compose.SMP_POSTGRES_PORT, process.env.SMP_POSTGRES_PORT || '0')
-    assert.equal(compose.WIREMOCK_HOST_PORT, context.wiremockHostPort)
-    assert.equal(context.wiremockHostPort, process.env.WIREMOCK_HOST_PORT || '8089')
-    assert.equal(runtime.WIREMOCK_HOST_PORT, context.wiremockHostPort)
-    assert.equal(runtime.SMP_THREADS_API_BASE_URL, `http://localhost:${context.wiremockHostPort}`)
-    assert.equal(runtime.SMP_LINKEDIN_API_BASE_URL, `http://localhost:${context.wiremockHostPort}`)
-    assert.equal(
-      runtime.SMP_LINKEDIN_PUBLISHING_API_BASE_URL,
-      `http://localhost:${context.wiremockHostPort}`,
-    )
-    assert.equal(
-      runtime.SMP_LINKEDIN_AUTHORIZATION_BASE_URL,
-      `http://localhost:${context.wiremockHostPort}/oauth/v2/authorization`,
-    )
-    assert.equal(
-      runtime.SMP_LINKEDIN_TOKEN_BASE_URL,
-      `http://localhost:${context.wiremockHostPort}/oauth/v2/accessToken`,
-    )
-  } finally {
-    for (const [key, value] of previousLinkedinBaseUrls) {
-      if (value === undefined) delete process.env[key]
-      else process.env[key] = value
-    }
-    if (root) rmSync(root, { recursive: true, force: true })
-  }
+      assert.equal(runtime.WORKTREE_ROOT, context.root)
+      assert.equal(runtime.WORKTREE_ID, context.worktreeId)
+      assert.equal(runtime.COMPOSE_PROJECT_NAME, context.composeProjectName)
+      assert.equal(compose.COMPOSE_PROJECT_NAME, context.composeProjectName)
+      assert.equal(compose.SMP_POSTGRES_PORT, process.env.SMP_POSTGRES_PORT || '0')
+      assert.equal(compose.WIREMOCK_HOST_PORT, context.wiremockHostPort)
+      assert.equal(context.wiremockHostPort, process.env.WIREMOCK_HOST_PORT || '8089')
+      assert.equal(runtime.WIREMOCK_HOST_PORT, context.wiremockHostPort)
+      assert.equal(runtime.SMP_THREADS_API_BASE_URL, `http://localhost:${context.wiremockHostPort}`)
+      assert.equal(
+        runtime.SMP_LINKEDIN_API_BASE_URL,
+        `http://localhost:${context.wiremockHostPort}`,
+      )
+      assert.equal(
+        runtime.SMP_LINKEDIN_PUBLISHING_API_BASE_URL,
+        `http://localhost:${context.wiremockHostPort}`,
+      )
+      assert.equal(
+        runtime.SMP_LINKEDIN_AUTHORIZATION_BASE_URL,
+        `http://localhost:${context.wiremockHostPort}/oauth/v2/authorization`,
+      )
+      assert.equal(
+        runtime.SMP_LINKEDIN_TOKEN_BASE_URL,
+        `http://localhost:${context.wiremockHostPort}/oauth/v2/accessToken`,
+      )
+    }),
+  )
 })
 
 test('uses root env defaults without overriding process environment values', () => {
@@ -303,27 +340,24 @@ test('exposes the runtime port allocator', () => {
 })
 
 test('reuses the active backend port for separately launched frontend tools', () => {
-  const runtimeDir = mkdtempSync(join(tmpdir(), 'profiletailors-worktree-test-'))
-  const baseContext = getWorktreeContext()
-  const context = {
-    ...baseContext,
-    runtimeDir,
-    runDir: join(runtimeDir, 'run'),
-    logDir: join(runtimeDir, 'logs'),
-    storageDir: join(runtimeDir, 'storage'),
-  }
+  const keys = ['SMP_BACKEND_PORT', 'MANAGEMENT_PORT']
 
-  try {
-    writeProcessRecord('backend', [{ pid: process.pid, detached: false }], context, {
-      environment: { SMP_BACKEND_PORT: '17638', MANAGEMENT_PORT: '19091' },
-    })
+  withEnvironmentCleared(keys, () =>
+    withIsolatedWorktree(() => {
+      const context = getWorktreeContext((_root, _name, fallback) => fallback)
 
-    const runtime = getRuntimeEnvironment(context)
+      try {
+        writeProcessRecord('backend', [{ pid: process.pid, detached: false }], context, {
+          environment: { SMP_BACKEND_PORT: '17638', MANAGEMENT_PORT: '19091' },
+        })
 
-    assert.equal(runtime.SMP_BACKEND_PORT, '17638')
-    assert.equal(runtime.MANAGEMENT_PORT, '19091')
-  } finally {
-    removeProcessRecord('backend', context)
-    rmSync(runtimeDir, { recursive: true, force: true })
-  }
+        const runtime = getRuntimeEnvironment(context)
+
+        assert.equal(runtime.SMP_BACKEND_PORT, '17638')
+        assert.equal(runtime.MANAGEMENT_PORT, '19091')
+      } finally {
+        removeProcessRecord('backend', context)
+      }
+    }),
+  )
 })

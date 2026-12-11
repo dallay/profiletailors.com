@@ -115,6 +115,32 @@ class IdentityEventConfigurationTest {
             }
     }
 
+    @Test
+    fun `production oauth callbacks remain on the production api origin`() {
+        runner
+            .withInitializer { context ->
+                YamlPropertySourceLoader()
+                    .load("application", ClassPathResource("application.yaml"))
+                    .forEach { context.environment.propertySources.addLast(it) }
+            }
+            .withPropertyValues(
+                "SMP_PUBLIC_APP_URL=https://pt-app.localhost:1355",
+                "SMP_ADMIN_PUBLIC_ORIGIN=https://pt-admin.localhost:1355",
+            )
+            .run { context ->
+                assertThat(
+                    context.environment.getProperty(
+                        "spring.security.oauth2.client.registration.pt-app.redirect-uri",
+                    ),
+                ).isEqualTo("https://api.profiletailors.com/login/oauth2/code/pt-app")
+                assertThat(
+                    context.environment.getProperty(
+                        "spring.security.oauth2.client.registration.pt-admin.redirect-uri",
+                    ),
+                ).isEqualTo("https://api.profiletailors.com/login/oauth2/code/pt-admin")
+            }
+    }
+
     private class RecordingEmailSender : EmailSender {
         var lastRecipient: String? = null
         var lastMessage: EmailMessage? = null

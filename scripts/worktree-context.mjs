@@ -83,6 +83,10 @@ function envFileValue(root, key, fallback, allowBlank = true) {
   return fileValue !== undefined && (allowBlank || fileValue !== '') ? fileValue : fallback
 }
 
+function publicOriginValue(root, key, fallback) {
+  return envFileValue(root, key, fallback, false)?.replace(/\/+$/, '')
+}
+
 export function getWorktreeContext(resolvePortlessUrl = portlessUrl) {
   const root = git(['rev-parse', '--show-toplevel'])
   const gitDir = rootPath(git(['rev-parse', '--git-dir']), root)
@@ -99,10 +103,10 @@ export function getWorktreeContext(resolvePortlessUrl = portlessUrl) {
   const marketingName = label ? `${label}.profiletailors` : 'profiletailors'
   const backendEnvDirectory = resolve(root, 'server/smp')
   const appUrl =
-    envFileValue(backendEnvDirectory, 'SMP_PUBLIC_APP_URL', '', false) ||
+    publicOriginValue(backendEnvDirectory, 'SMP_PUBLIC_APP_URL', '') ||
     resolvePortlessUrl(root, appName, `https://${appName}.localhost`)
   const adminUrl =
-    envFileValue(backendEnvDirectory, 'SMP_ADMIN_PUBLIC_ORIGIN', '', false) ||
+    publicOriginValue(backendEnvDirectory, 'SMP_ADMIN_PUBLIC_ORIGIN', '') ||
     resolvePortlessUrl(root, adminName, `https://${adminName}.localhost`)
   const marketingUrl = `https://${marketingName}.localhost`
 
@@ -160,17 +164,15 @@ export function getRuntimeEnvironment(context = getWorktreeContext(), overrides 
       context.corsOrigins.join(','),
       false,
     ),
-    SMP_PUBLIC_APP_URL: envFileValue(
+    SMP_PUBLIC_APP_URL: publicOriginValue(
       resolve(context.root, 'server/smp'),
       'SMP_PUBLIC_APP_URL',
       context.appUrl,
-      false,
     ),
-    SMP_ADMIN_PUBLIC_ORIGIN: envFileValue(
+    SMP_ADMIN_PUBLIC_ORIGIN: publicOriginValue(
       resolve(context.root, 'server/smp'),
       'SMP_ADMIN_PUBLIC_ORIGIN',
       context.adminUrl,
-      false,
     ),
     WIREMOCK_HOST_PORT: context.wiremockHostPort,
     SMP_THREADS_API_BASE_URL: envFileValue(
