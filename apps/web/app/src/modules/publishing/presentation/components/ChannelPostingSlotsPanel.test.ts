@@ -28,6 +28,30 @@ describe('ChannelPostingSlotsPanel', () => {
     updateScheduleMock.mockReset()
   })
 
+  it('shows slots in chronological order within each day', async () => {
+    getScheduleMock.mockResolvedValueOnce({
+      socialAccountId: 'chan-1',
+      timezone: 'Europe/Madrid',
+      slots: [
+        { dayOfWeek: 'MONDAY', time: '14:30' },
+        { dayOfWeek: 'MONDAY', time: '09:00' },
+        { dayOfWeek: 'MONDAY', time: '10:15' },
+      ],
+      updatedAt: null,
+    })
+
+    const wrapper = mount(ChannelPostingSlotsPanel, {
+      props: { channelId: 'chan-1', channelName: 'Profile Tailors' },
+    })
+    await flushPromises()
+
+    expect(
+      wrapper
+        .findAll('button[aria-label^="Remove "]')
+        .map((button) => button.attributes('aria-label')),
+    ).toEqual(['Remove Mon 09:00 slot', 'Remove Mon 10:15 slot', 'Remove Mon 14:30 slot'])
+  })
+
   it('loads existing slots, adds a new slot, and saves schedule', async () => {
     getScheduleMock.mockResolvedValueOnce({
       socialAccountId: 'chan-1',

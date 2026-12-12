@@ -46,7 +46,7 @@ const groupedSlots = computed(() =>
     times: slots.value
       .filter((slot) => slot.dayOfWeek === day)
       .map((slot) => slot.time)
-      .sort(),
+      .sort((left, right) => left.localeCompare(right)),
   })),
 )
 
