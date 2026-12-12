@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.29](https://github.com/dallay/profiletailors.com/compare/landing@v0.2.28...landing@v0.2.29) (2026-12-12)
+
+
+### Features
+
+* **marketing:** hide AI assistant, align copy, add demo workspace ([#1524](https://github.com/dallay/profiletailors.com/issues/1524)) ([9d88146](https://github.com/dallay/profiletailors.com/commit/9d88146a183ab02cd49ee8289176bf6513cfb86c))
+
+
+### Bug Fixes
+
+* **deps:** update dependency @iconify-json/lucide to ^1.2.164 ([#1521](https://github.com/dallay/profiletailors.com/issues/1521)) ([401795c](https://github.com/dallay/profiletailors.com/commit/401795cfea1c3473b646620c0c24ad100e294cd7))
+* **deps:** update tailwind css to ^4.3.5 ([#1497](https://github.com/dallay/profiletailors.com/issues/1497)) ([e1bf22a](https://github.com/dallay/profiletailors.com/commit/e1bf22abc371cff21051a7a7a9113476e867d69d))
+
 ## [0.2.28](https://github.com/dallay/profiletailors.com/compare/landing@v0.2.27...landing@v0.2.28) (2026-12-05)
 
 
