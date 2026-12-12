@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.24](https://github.com/dallay/profiletailors.com/compare/admin@v0.0.23...admin@v0.0.24) (2026-12-12)
+
+
+### Bug Fixes
+
+* **auth:** proxy local OIDC routes to SMP ([#1540](https://github.com/dallay/profiletailors.com/issues/1540)) ([cca5d36](https://github.com/dallay/profiletailors.com/commit/cca5d36a6c9c8e7ec89d3d0a3e07f42b72f54146))
+* **deps:** update tailwind css to ^4.3.5 ([#1497](https://github.com/dallay/profiletailors.com/issues/1497)) ([e1bf22a](https://github.com/dallay/profiletailors.com/commit/e1bf22abc371cff21051a7a7a9113476e867d69d))
+
 ## [0.0.23](https://github.com/dallay/profiletailors.com/compare/admin@v0.0.22...admin@v0.0.23) (2026-12-06)
 
 
