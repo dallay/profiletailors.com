@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.3.25](https://github.com/dallay/profiletailors.com/compare/app@v0.3.24...app@v0.3.25) (2026-12-12)
+
+
+### Features
+
+* **marketing:** hide AI assistant, align copy, add demo workspace ([#1524](https://github.com/dallay/profiletailors.com/issues/1524)) ([9d88146](https://github.com/dallay/profiletailors.com/commit/9d88146a183ab02cd49ee8289176bf6513cfb86c))
+* **publishing:** add queue slots, threads, organization tools, analytics sync, review previews, connect links, public API, and automations ([#1535](https://github.com/dallay/profiletailors.com/issues/1535)) ([110b13b](https://github.com/dallay/profiletailors.com/commit/110b13b81c4b544b9ed3301ce43ae114cba70071))
+* **publishing:** add reusable content templates ([#1520](https://github.com/dallay/profiletailors.com/issues/1520)) ([791e1e2](https://github.com/dallay/profiletailors.com/commit/791e1e24baa8d70c33393e50f61187be56f31978))
+* **tenancy:** ensure default workspace and add workspace creation ([#1517](https://github.com/dallay/profiletailors.com/issues/1517)) ([d5b7e0a](https://github.com/dallay/profiletailors.com/commit/d5b7e0adaf2690bc3ff3e649deb5d4ac8109b438))
+
+
+### Bug Fixes
+
+* **auth:** proxy local OIDC routes to SMP ([#1540](https://github.com/dallay/profiletailors.com/issues/1540)) ([cca5d36](https://github.com/dallay/profiletailors.com/commit/cca5d36a6c9c8e7ec89d3d0a3e07f42b72f54146))
+* **deps:** update tailwind css to ^4.3.5 ([#1497](https://github.com/dallay/profiletailors.com/issues/1497)) ([e1bf22a](https://github.com/dallay/profiletailors.com/commit/e1bf22abc371cff21051a7a7a9113476e867d69d))
+* **publishing:** harden content templates after review ([#1525](https://github.com/dallay/profiletailors.com/issues/1525)) ([96e43b1](https://github.com/dallay/profiletailors.com/commit/96e43b126a478148ff7add719f36a73ac7588ffc))
+* **publishing:** make posting slot ordering explicit ([#1541](https://github.com/dallay/profiletailors.com/issues/1541)) ([9a2c131](https://github.com/dallay/profiletailors.com/commit/9a2c131c5cce1aafedceba9947a4c1a8007b05b5))
+* unblock CI and repair legal link checks ([#1526](https://github.com/dallay/profiletailors.com/issues/1526)) ([e73db4a](https://github.com/dallay/profiletailors.com/commit/e73db4a87e9f6f1629fcea722425f9d1f300ec5d))
+* **workspace:** address mobile E2E, store reconciliation, barrel import, and BDD review items ([#1519](https://github.com/dallay/profiletailors.com/issues/1519)) ([fcd9a49](https://github.com/dallay/profiletailors.com/commit/fcd9a4975264364dc87ba80d226d5eb024b8cd95))
+
 ## [0.3.24](https://github.com/dallay/profiletailors.com/compare/app@v0.3.23...app@v0.3.24) (2026-12-07)
 
 
