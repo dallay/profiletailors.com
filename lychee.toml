@@ -38,6 +38,10 @@ exclude = [
     # CI runners) as of 2026-09-16. The canonical AGPL-3.0 text URL is a
     # stable legal citation, not a monitored endpoint.
     "gnu\\.org/licenses/agpl-3\\.0",
+    # European Commission GDPR guidance: repeated HTTP 429 responses from CI
+    # runners on 2026-12-18; official guidance remains published. Keep the
+    # legal references and re-check these two endpoints before removing.
+    "^https://commission\\.europa\\.eu/law/law-topic/data-protection/information-business-and-organisations(?:_en|/obligations_en)$",
     # DeepWiki badges: rate-limited (HTTP 429) for automated checks as of
     # 2026-10-04. Live badges, not broken links; re-check before removing.
     "deepwiki\\.com/badge\\.svg",
