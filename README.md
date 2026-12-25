@@ -9,6 +9,9 @@
 Monorepo for the Profile Tailors social media management platform (marketing, dashboard, backend,
 shared modules, and infrastructure).
 
+For the unified workspace for social publishing, newsletters, media, and audience links, see
+[Profile Tailors Hub](https://github.com/dallay/profile-tailors-hub).
+
 </div>
 
 [![License](https://img.shields.io/github/license/dallay/profiletailors.com?style=for-the-badge&color=2d3748)](LICENSE)
