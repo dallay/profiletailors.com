@@ -1,8 +1,0 @@
-name = "profiletailors"
-pages_build_output_dir = "dist"
-compatibility_date = "2026-07-24"
-
-[vars]
-PUBLIC_AHREFS_ANALYTICS_KEY = ""
-WAITLIST_ENABLED = "true"
-WAITLIST_API_BASE = "https://api.profiletailors.com"
