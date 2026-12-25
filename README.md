@@ -1,5 +1,16 @@
 # Profile Tailors
 
+> [!IMPORTANT]
+> **Active development has moved to [Profile Tailors Hub](https://github.com/dallay/profile-tailors-hub).**
+>
+> Hub unifies social publishing, newsletters, media, and audience links. Start there for new
+> features, contributions, and product feedback:
+> [Get started](https://github.com/dallay/profile-tailors-hub#get-started) ·
+> [Documentation](https://github.com/dallay/profile-tailors-hub/tree/main/docs) ·
+> [Issues](https://github.com/dallay/profile-tailors-hub/issues).
+>
+> This repository is the legacy implementation, retained as a historical and technical reference.
+
 <div align="center">
 
 ![Profile Tailors Logo](shared/assets/og.svg)
@@ -9,10 +20,9 @@
 Monorepo for the Profile Tailors social media management platform (marketing, dashboard, backend,
 shared modules, and infrastructure).
 
-For the unified workspace for social publishing, newsletters, media, and audience links, see
-[Profile Tailors Hub](https://github.com/dallay/profile-tailors-hub).
-
 </div>
+
+**Legacy implementation badges** (for this repository, not Profile Tailors Hub).
 
 [![License](https://img.shields.io/github/license/dallay/profiletailors.com?style=for-the-badge&color=2d3748)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/dallay/profiletailors.com/release-please.yml?style=for-the-badge&color=2d3748&label=CI)](https://github.com/dallay/profiletailors.com/actions)
@@ -39,9 +49,10 @@ For the unified workspace for social publishing, newsletters, media, and audienc
 
 ## Subprojects Index
 
-This monorepo contains 17 dedicated subprojects across web applications, backend services, shared
-libraries, compliance tooling, and build infrastructure. Each subproject contains an independently
-useful `README.md` file detailing its role, tech stack, configuration, and developer commands:
+The following index describes the legacy implementation. This monorepo contains 17 dedicated
+subprojects across web applications, backend services, shared libraries, compliance tooling, and build
+infrastructure. Each subproject contains an independently useful `README.md` file detailing its role,
+tech stack, configuration, and developer commands:
 
 | Category                 | Subproject Path                                                | Purpose                                                                                                               | Dedicated README                                 |
 |--------------------------|----------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|--------------------------------------------------|
@@ -66,6 +77,9 @@ useful `README.md` file detailing its role, tech stack, configuration, and devel
 ---
 
 ## Getting Started
+
+These instructions are for running the legacy implementation. For new development, follow the
+[Hub getting started guide](https://github.com/dallay/profile-tailors-hub#get-started).
 
 ### Prerequisites
 
